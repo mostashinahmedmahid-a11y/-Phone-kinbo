@@ -1,258 +1,630 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
-void main() => runApp(const PhoneKinboApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  runApp(const PhoneKinboApp());
+}
 
 class PhoneKinboApp extends StatelessWidget {
   const PhoneKinboApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    const orange = Color(0xFFFF7A00);
     return MaterialApp(
       title: 'Phone Kinbo',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        primaryColor: const Color(0xFFF57C00),
+        scaffoldBackgroundColor: const Color(0xFFF7F7F7),
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: orange),
-        scaffoldBackgroundColor: const Color(0xFFF7F7F9),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF7F7F9),
-          foregroundColor: Color(0xFF171717),
-          centerTitle: false,
-        ),
       ),
-      home: const MainScreen(),
+      home: const AuthWrapper(),
     );
   }
 }
 
-class Phone {
-  final String name, brand, chipset, display, camera, battery, price;
-  final int ram, storage, batteryMah, score;
-  const Phone({
-    required this.name, required this.brand, required this.chipset,
-    required this.display, required this.camera, required this.battery,
-    required this.price, required this.ram, required this.storage,
-    required this.batteryMah, required this.score,
-  });
+// ১. লগইন চেক (Auth Wrapper)
+class AuthWrapper extends StatelessWidget {
+  const AuthWrapper({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (snapshot.hasData) {
+          return const MainScreen(isAdmin: true); // লগইন থাকলে অ্যাডমিন প্যানেল দেখাবে
+        }
+        return const MainScreen(isAdmin: false); // লগইন না থাকলে ইউজার প্যানেল দেখাবে
+      },
+    );
+  }
 }
 
-const phones = <Phone>[
-  Phone(name: 'Redmi Note 15 Pro 5G', brand: 'Xiaomi', chipset: 'Dimensity 7400',
-    display: '6.7-inch AMOLED, 120Hz', camera: '200MP main', battery: '6000mAh',
-    price: '৳ 35,000', ram: 8, storage: 256, batteryMah: 6000, score: 78),
-  Phone(name: 'Samsung Galaxy A56 5G', brand: 'Samsung', chipset: 'Exynos 1580',
-    display: '6.7-inch Super AMOLED, 120Hz', camera: '50MP main', battery: '5000mAh',
-    price: '৳ 42,000', ram: 8, storage: 256, batteryMah: 5000, score: 75),
-  Phone(name: 'iQOO Z10 5G', brand: 'iQOO', chipset: 'Snapdragon 7s Gen 3',
-    display: '6.77-inch AMOLED, 120Hz', camera: '50MP main', battery: '7300mAh',
-    price: '৳ 30,000', ram: 8, storage: 256, batteryMah: 7300, score: 81),
-  Phone(name: 'Realme 14 Pro 5G', brand: 'realme', chipset: 'Dimensity 7300',
-    display: '6.7-inch OLED, 120Hz', camera: '50MP main', battery: '6000mAh',
-    price: '৳ 32,000', ram: 8, storage: 256, batteryMah: 6000, score: 73),
-  Phone(name: 'Google Pixel 8', brand: 'Google', chipset: 'Tensor G3',
-    display: '6.2-inch OLED, 120Hz', camera: '50MP main', battery: '4575mAh',
-    price: '৳ 45,000', ram: 8, storage: 128, batteryMah: 4575, score: 80),
-];
-
+// ২. মেইন স্ক্রিন (ইউজার এবং অ্যাডমিনের জন্য আলাদা ট্যাব)
 class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+  final bool isAdmin;
+  const MainScreen({super.key, required this.isAdmin});
+
   @override
   State<MainScreen> createState() => _MainScreenState();
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int tab = 0;
-  String query = '';
-  String brand = 'All';
-  int first = 0;
-  int second = 1;
+  int _currentIndex = 0;
 
-  List<Phone> get filtered => phones.where((p) {
-    final q = query.toLowerCase();
-    return (p.name.toLowerCase().contains(q) || p.brand.toLowerCase().contains(q))
-        && (brand == 'All' || p.brand == brand);
-  }).toList();
+  @override
+  Widget build(BuildContext context) {
+    final List<Widget> pages = widget.isAdmin
+        ? [
+            const HomePage(),
+            const ComparePage(),
+            const MobileAdminPage(),
+            const ShopAdminPage(),
+          ]
+        : [
+            const HomePage(),
+            const ComparePage(),
+          ];
+
+    final List<BottomNavigationBarItem> navItems = widget.isAdmin
+        ? const [
+            BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+            BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: 'Compare'),
+            BottomNavigationBarItem(icon: Icon(Icons.phone_android), label: 'Mobiles'),
+            BottomNavigationBarItem(icon: Icon(Icons.store), label: 'Shops'),
+          ]
+        : const [
+            BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+            BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: 'Compare'),
+          ];
+
+    return Scaffold(
+      body: pages[_currentIndex],
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _currentIndex,
+        type: BottomNavigationBarType.fixed,
+        selectedItemColor: const Color(0xFFF57C00),
+        unselectedItemColor: Colors.grey,
+        onTap: (index) {
+          setState(() {
+            _currentIndex = index;
+          });
+        },
+        items: navItems,
+      ),
+    );
+  }
+}
+
+// ---------------- হোম পেজ ----------------
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  String _searchQuery = '';
+  String _selectedBrand = 'All';
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Row(children: [
-          Icon(Icons.smartphone, color: Color(0xFFFF7A00), size: 28),
-          SizedBox(width: 8),
-          Text('Phone Kinbo', style: TextStyle(fontWeight: FontWeight.w800)),
-        ]),
+        title: const Text(
+          'Phone Kinbo',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24),
+        ),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
         actions: [
-          IconButton(onPressed: () => setState(() => tab = 1),
-            icon: const Icon(Icons.compare_arrows_rounded)),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: tab == 0 ? homePage() : comparePage(),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (v) => setState(() => tab = v),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.compare_arrows), label: 'Compare'),
-        ],
-      ),
-    );
-  }
-
-  Widget homePage() {
-    final list = filtered;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFFFF8A00), Color(0xFFFFB347)]),
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Find your next phone', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
-            SizedBox(height: 6),
-            Text('Search, explore and compare smartphones.', style: TextStyle(color: Colors.white)),
-          ]),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          decoration: InputDecoration(
-            hintText: 'Search phone or brand...',
-            prefixIcon: const Icon(Icons.search),
-            filled: true, fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-          ),
-          onChanged: (v) => setState(() => query = v),
-        ),
-        const SizedBox(height: 12),
-        SizedBox(height: 42, child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: ['All', 'Xiaomi', 'Samsung', 'iQOO', 'realme', 'Google'].map((b) =>
-            Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(
-              label: Text(b), selected: brand == b,
-              onSelected: (_) => setState(() => brand = b),
-            )),
-          ).toList(),
-        )),
-        const SizedBox(height: 8),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          const Text('Popular phones', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-          Text('${list.length} phones', style: TextStyle(color: Colors.grey.shade600)),
-        ]),
-        const SizedBox(height: 8),
-        if (list.isEmpty) const Padding(
-          padding: EdgeInsets.all(30), child: Center(child: Text('No phones found. Try another search.')),
-        ),
-        ...list.map(phoneCard),
-      ],
-    );
-  }
-
-  Widget phoneCard(Phone p) {
-    return Card(
-      color: Colors.white, elevation: 0, margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: Colors.grey.shade200)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(children: [
-          Container(
-            width: 76, height: 92,
-            decoration: BoxDecoration(color: const Color(0xFFFFF1E3), borderRadius: BorderRadius.circular(14)),
-            child: const Icon(Icons.smartphone_rounded, size: 48, color: Color(0xFFFF7A00)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            Text(p.brand, style: TextStyle(color: Colors.grey.shade600)),
-            const SizedBox(height: 6),
-            Text(p.chipset, style: const TextStyle(fontSize: 13)),
-            Text('${p.ram}GB RAM • ${p.storage}GB storage', style: const TextStyle(fontSize: 12)),
-            const SizedBox(height: 5),
-            Text(p.price, style: const TextStyle(color: Color(0xFFE66A00), fontWeight: FontWeight.bold)),
-          ])),
-          IconButton(
-            tooltip: 'Compare this phone',
-            onPressed: () {
-              final index = phones.indexOf(p);
-              setState(() { first = index; second = (index + 1) % phones.length; tab = 1; });
+          StreamBuilder<User?>(
+            stream: FirebaseAuth.instance.authStateChanges(),
+            builder: (context, snapshot) {
+              if (snapshot.hasData) {
+                return IconButton(
+                  icon: const Icon(Icons.logout, color: Colors.red),
+                  onPressed: () => FirebaseAuth.instance.signOut(),
+                );
+              }
+              return IconButton(
+                icon: const Icon(Icons.admin_panel_settings, color: Colors.black),
+                onPressed: () {
+                  Navigator.push(context, MaterialPageRoute(builder: (context) => const AdminLoginPage()));
+                },
+              );
             },
-            icon: const Icon(Icons.compare_arrows, color: Color(0xFFFF7A00)),
-          ),
-        ]),
+          )
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ব্যানার
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFFFA726), Color(0xFFF57C00)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Find your next phone', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                  SizedBox(height: 8),
+                  Text('Search, explore and compare smartphones.', style: TextStyle(color: Colors.white70, fontSize: 14)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // সার্চ বার
+            TextField(
+              decoration: InputDecoration(
+                hintText: 'Search phone or brand...',
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+              ),
+              onChanged: (value) {
+                setState(() {
+                  _searchQuery = value.toLowerCase();
+                });
+              },
+            ),
+            const SizedBox(height: 20),
+
+            // ব্র্যান্ড ফিল্টার
+            SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  _buildBrandChip('All'),
+                  _buildBrandChip('Xiaomi'),
+                  _buildBrandChip('Samsung'),
+                  _buildBrandChip('iQOO'),
+                  _buildBrandChip('realme'),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            const Text('Popular phones', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+
+            // ফায়ারবেস থেকে ফোন লিস্ট
+            StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance.collection('mobiles').snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                  return const Center(child: Text('কোনো ফোন পাওয়া যায়নি।'));
+                }
+
+                var mobiles = snapshot.data!.docs;
+                mobiles = mobiles.where((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  final name = (data['name'] ?? '').toString().toLowerCase();
+                  final brand = (data['brand'] ?? '').toString().toLowerCase();
+                  bool matchesSearch = name.contains(_searchQuery) || brand.contains(_searchQuery);
+                  bool matchesBrand = _selectedBrand == 'All' || brand == _selectedBrand.toLowerCase();
+                  return matchesSearch && matchesBrand;
+                }).toList();
+
+                return ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: mobiles.length,
+                  itemBuilder: (context, index) {
+                    final data = mobiles[index].data() as Map<String, dynamic>;
+                    return _buildPhoneCard(data);
+                  },
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget comparePage() {
-    final a = phones[first], b = phones[second];
-    final winner = a.score >= b.score ? a : b;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text('Compare phones', style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 14),
-        Row(children: [
-          Expanded(child: phoneDropdown('Phone 1', first, (v) => setState(() { first = v!; if (first == second) second = (first + 1) % phones.length; }))),
-          const SizedBox(width: 10),
-          Expanded(child: phoneDropdown('Phone 2', second, (v) => setState(() { second = v!; if (first == second) first = (second + 1) % phones.length; }))),
-        ]),
-        const SizedBox(height: 18),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: const Color(0xFFFFF1E3), borderRadius: BorderRadius.circular(18)),
-          child: Column(children: [
-            const Icon(Icons.emoji_events, color: Color(0xFFE66A00), size: 32),
-            const Text('Higher overall score', style: TextStyle(fontWeight: FontWeight.bold)),
-            Text(winner.name, style: const TextStyle(fontSize: 18, color: Color(0xFFE66A00), fontWeight: FontWeight.w800)),
-            Text('Demo score: ${winner.score}/100', style: TextStyle(color: Colors.grey.shade700)),
-          ]),
+  Widget _buildBrandChip(String brand) {
+    bool isSelected = _selectedBrand == brand;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8.0),
+      child: ChoiceChip(
+        label: Text(brand),
+        selected: isSelected,
+        onSelected: (selected) {
+          setState(() {
+            _selectedBrand = brand;
+          });
+        },
+        selectedColor: const Color(0xFFFFE0B2),
+        backgroundColor: Colors.white,
+        labelStyle: TextStyle(
+          color: isSelected ? const Color(0xFFF57C00) : Colors.black87,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
-        const SizedBox(height: 16),
-        comparisonRow('Brand', a.brand, b.brand),
-        comparisonRow('Chipset', a.chipset, b.chipset),
-        comparisonRow('Display', a.display, b.display),
-        comparisonRow('Camera', a.camera, b.camera),
-        comparisonRow('Battery', a.battery, b.battery),
-        comparisonRow('RAM', '${a.ram} GB', '${b.ram} GB'),
-        comparisonRow('Storage', '${a.storage} GB', '${b.storage} GB'),
-        comparisonRow('Price', a.price, b.price),
-        const SizedBox(height: 12),
-        Text('Note: Sample specifications and prices are illustrative. Verify current Bangladesh variants and prices before buying.',
-          style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+      ),
+    );
+  }
+
+  Widget _buildPhoneCard(Map<String, dynamic> data) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Row(
+          children: [
+            Container(
+              width: 80,
+              height: 100,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF3E0),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.phone_android, size: 40, color: Color(0xFFF57C00)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(data['name'] ?? 'Unknown Phone', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text(data['brand'] ?? 'Unknown Brand', style: const TextStyle(color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  Text('${data['chipset'] ?? ''} • ${data['ram'] ?? ''} GB RAM', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  const SizedBox(height: 8),
+                  Text('৳ ${data['price'] ?? '0'}', style: const TextStyle(color: Color(0xFFF57C00), fontWeight: FontWeight.bold, fontSize: 16)),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.compare_arrows, color: Color(0xFFF57C00)),
+              onPressed: () {},
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------- কম্পেয়ার পেজ ----------------
+class ComparePage extends StatelessWidget {
+  const ComparePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Compare phones', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24)),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(child: _buildPhoneSelector('Phone 1', 'Redmi Note 15 Pro 5G')),
+                const SizedBox(width: 10),
+                Expanded(child: _buildPhoneSelector('Phone 2', 'Samsung Galaxy A56 5G')),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(20)),
+              child: const Column(
+                children: [
+                  Icon(Icons.emoji_events, size: 40, color: Color(0xFFF57C00)),
+                  SizedBox(height: 10),
+                  Text('Higher overall score', style: TextStyle(fontWeight: FontWeight.bold)),
+                  Text('Redmi Note 15 Pro 5G', style: TextStyle(color: Color(0xFFF57C00), fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text('Demo score: 78/100', style: TextStyle(color: Colors.grey)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            _buildSpecRow('Brand', 'Xiaomi', 'Samsung'),
+            _buildSpecRow('Chipset', 'Dimensity 7400', 'Exynos 1580'),
+            _buildSpecRow('Display', '6.7-inch AMOLED', '6.7-inch Super AMOLED'),
+            _buildSpecRow('Camera', '200MP main', '50MP main'),
+            _buildSpecRow('Battery', '6000mAh', '5000mAh'),
+            _buildSpecRow('RAM', '8 GB', '8 GB'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhoneSelector(String label, String phoneName) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade300)),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(child: Text(phoneName, overflow: TextOverflow.ellipsis)),
+              const Icon(Icons.arrow_drop_down),
+            ],
+          ),
+        ),
       ],
     );
   }
 
-  Widget phoneDropdown(String label, int value, ValueChanged<int?> onChanged) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-      const SizedBox(height: 6),
-      DropdownButtonFormField<int>(
-        value: value, isExpanded: true,
-        decoration: InputDecoration(filled: true, fillColor: Colors.white,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
-        items: List.generate(phones.length, (i) => DropdownMenuItem(
-          value: i, child: Text(phones[i].name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
-        )),
-        onChanged: onChanged,
+  Widget _buildSpecRow(String title, String value1, String value2) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        children: [
+          Expanded(child: Text(value1, style: const TextStyle(fontWeight: FontWeight.bold))),
+          Text(title, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+          Expanded(child: Text(value2, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold))),
+        ],
       ),
-    ]);
+    );
+  }
+}
+
+// ---------------- ৩. অ্যাডমিন লগইন পেজ ----------------
+class AdminLoginPage extends StatefulWidget {
+  const AdminLoginPage({super.key});
+
+  @override
+  State<AdminLoginPage> createState() => _AdminLoginPageState();
+}
+
+class _AdminLoginPageState extends State<AdminLoginPage> {
+  final _emailController = TextEditingController();
+  final _passController = TextEditingController();
+
+  void login() async {
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: _emailController.text.trim(),
+        password: _passController.text.trim(),
+      );
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('লগইন ব্যর্থ: $e')));
+    }
   }
 
-  Widget comparisonRow(String title, String left, String right) {
-    return Card(
-      color: Colors.white, elevation: 0,
-      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        child: Row(children: [
-          Expanded(child: Text(left, style: const TextStyle(fontWeight: FontWeight.w600))),
-          SizedBox(width: 82, child: Text(title, textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 12))),
-          Expanded(child: Text(right, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w600))),
-        ]),
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Admin Login')),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            TextField(controller: _emailController, decoration: const InputDecoration(labelText: 'Admin Gmail')),
+            const SizedBox(height: 10),
+            TextField(controller: _passController, decoration: const InputDecoration(labelText: 'Password'), obscureText: true),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF57C00), foregroundColor: Colors.white),
+              onPressed: login, 
+              child: const Text('Login')
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------- ৪. মোবাইল অ্যাডমিন প্যানেল ----------------
+class MobileAdminPage extends StatelessWidget {
+  const MobileAdminPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Manage Mobiles')),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance.collection('mobiles').snapshots(),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final mobiles = snapshot.data!.docs;
+          return ListView.builder(
+            itemCount: mobiles.length,
+            itemBuilder: (context, index) {
+              final data = mobiles[index].data() as Map<String, dynamic>;
+              return ListTile(
+                title: Text(data['name'] ?? 'No Name'),
+                subtitle: Text('৳ ${data['price']} | ${data['brand']}'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit, color: Colors.blue),
+                      onPressed: () => _showMobileDialog(context, mobiles[index].id, data),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      onPressed: () => FirebaseFirestore.instance.collection('mobiles').doc(mobiles[index].id).delete(),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: const Color(0xFFF57C00),
+        child: const Icon(Icons.add, color: Colors.white),
+        onPressed: () => _showMobileDialog(context, null, {}),
+      ),
+    );
+  }
+
+  void _showMobileDialog(BuildContext context, String? docId, Map<String, dynamic> data) {
+    final nameController = TextEditingController(text: data['name']);
+    final brandController = TextEditingController(text: data['brand']);
+    final priceController = TextEditingController(text: data['price']?.toString());
+    final chipsetController = TextEditingController(text: data['chipset']);
+    final ramController = TextEditingController(text: data['ram']);
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(docId == null ? 'Add Mobile' : 'Edit Mobile'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Mobile Name')),
+              TextField(controller: brandController, decoration: const InputDecoration(labelText: 'Brand (e.g. Xiaomi)')),
+              TextField(controller: priceController, decoration: const InputDecoration(labelText: 'Price'), keyboardType: TextInputType.number),
+              TextField(controller: chipsetController, decoration: const InputDecoration(labelText: 'Chipset')),
+              TextField(controller: ramController, decoration: const InputDecoration(labelText: 'RAM (GB)')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final newData = {
+                'name': nameController.text,
+                'brand': brandController.text,
+                'price': double.tryParse(priceController.text) ?? 0,
+                'chipset': chipsetController.text,
+                'ram': ramController.text,
+              };
+              if (docId == null) {
+                await FirebaseFirestore.instance.collection('mobiles').add(newData);
+              } else {
+                await FirebaseFirestore.instance.collection('mobiles').doc(docId).update(newData);
+              }
+              Navigator.pop(context);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- ৫. দোকান অ্যাডমিন প্যানেল ----------------
+class ShopAdminPage extends StatelessWidget {
+  const ShopAdminPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Manage Shops')),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance.collection('shops').snapshots(),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final shops = snapshot.data!.docs;
+          return ListView.builder(
+            itemCount: shops.length,
+            itemBuilder: (context, index) {
+              final data = shops[index].data() as Map<String, dynamic>;
+              return ListTile(
+                title: Text(data['shopName'] ?? 'No Shop Name'),
+                subtitle: Text(data['address'] ?? ''),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit, color: Colors.blue),
+                      onPressed: () => _showShopDialog(context, shops[index].id, data),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      onPressed: () => FirebaseFirestore.instance.collection('shops').doc(shops[index].id).delete(),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: const Color(0xFFF57C00),
+        child: const Icon(Icons.add, color: Colors.white),
+        onPressed: () => _showShopDialog(context, null, {}),
+      ),
+    );
+  }
+
+  void _showShopDialog(BuildContext context, String? docId, Map<String, dynamic> data) {
+    final shopController = TextEditingController(text: data['shopName']);
+    final addressController = TextEditingController(text: data['address']);
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(docId == null ? 'Add Shop' : 'Edit Shop'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: shopController, decoration: const InputDecoration(labelText: 'Shop Name')),
+            TextField(controller: addressController, decoration: const InputDecoration(labelText: 'Address')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final newData = {
+                'shopName': shopController.text,
+                'address': addressController.text,
+              };
+              if (docId == null) {
+                await FirebaseFirestore.instance.collection('shops').add(newData);
+              } else {
+                await FirebaseFirestore.instance.collection('shops').doc(docId).update(newData);
+              }
+              Navigator.pop(context);
+            },
+            child: const Text('Save'),
+          ),
+        ],
       ),
     );
   }
