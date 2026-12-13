@@ -26,7 +26,7 @@ if (flutterVersionName == null) {
 android {
     namespace "com.example.phone_kinbo"
     compileSdkVersion flutter.compileSdkVersion
-    ndkVersion flutter.ndkVersion
+    ndkVersion "27.0.12077973" // এখানে NDK ভার্সন যোগ করা হয়েছে
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
