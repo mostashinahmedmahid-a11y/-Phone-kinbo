@@ -26,7 +26,7 @@ if (flutterVersionName == null) {
 android {
     namespace "com.example.phone_kinbo"
     compileSdkVersion flutter.compileSdkVersion
-    ndkVersion "27.0.12077973" // এখানে NDK ভার্সন যোগ করা হয়েছে
+    ndkVersion "27.0.12077973"
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -43,7 +43,7 @@ android {
 
     defaultConfig {
         applicationId "com.example.phone_kinbo"
-        minSdkVersion flutter.minSdkVersion
+        minSdkVersion 23 // এখানে 21 এর জায়গায় 23 করে দিয়েছি
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
