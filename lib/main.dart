@@ -40,15 +40,15 @@ class AuthWrapper extends StatelessWidget {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
         if (snapshot.hasData) {
-          return const MainScreen(isAdmin: true); // লগইন থাকলে অ্যাডমিন প্যানেল দেখাবে
+          return const MainScreen(isAdmin: true);
         }
-        return const MainScreen(isAdmin: false); // লগইন না থাকলে ইউজার প্যানেল দেখাবে
+        return const MainScreen(isAdmin: false);
       },
     );
   }
 }
 
-// ২. মেইন স্ক্রিন (ইউজার এবং অ্যাডমিনের জন্য আলাদা ট্যাব)
+// ২. মেইন স্ক্রিন
 class MainScreen extends StatefulWidget {
   final bool isAdmin;
   const MainScreen({super.key, required this.isAdmin});
@@ -151,7 +151,6 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ব্যানার
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(20),
@@ -174,7 +173,6 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 20),
 
-            // সার্চ বার
             TextField(
               decoration: InputDecoration(
                 hintText: 'Search phone or brand...',
@@ -191,7 +189,6 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 20),
 
-            // ব্র্যান্ড ফিল্টার
             SizedBox(
               height: 40,
               child: ListView(
@@ -210,7 +207,6 @@ class _HomePageState extends State<HomePage> {
             const Text('Popular phones', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
 
-            // ফায়ারবেস থেকে ফোন লিস্ট
             StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance.collection('mobiles').snapshots(),
               builder: (context, snapshot) {
@@ -314,9 +310,17 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-// ---------------- কম্পেয়ার পেজ ----------------
-class ComparePage extends StatelessWidget {
+// ---------------- কম্পেয়ার পেজ (ডায়নামিক) ----------------
+class ComparePage extends StatefulWidget {
   const ComparePage({super.key});
+
+  @override
+  State<ComparePage> createState() => _ComparePageState();
+}
+
+class _ComparePageState extends State<ComparePage> {
+  String? _selectedPhone1;
+  String? _selectedPhone2;
 
   @override
   Widget build(BuildContext context) {
@@ -326,60 +330,94 @@ class ComparePage extends StatelessWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            Row(
+      body: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance.collection('mobiles').snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+            return const Center(child: Text('কোনো ফোন পাওয়া যায়নি।'));
+          }
+
+          final phones = snapshot.data!.docs.map((doc) => doc.data() as Map<String, dynamic>).toList();
+
+          _selectedPhone1 ??= phones[0]['name'];
+          _selectedPhone2 ??= phones.length > 1 ? phones[1]['name'] : phones[0]['name'];
+
+          final phone1 = phones.firstWhere((p) => p['name'] == _selectedPhone1, orElse: () => phones[0]);
+          final phone2 = phones.firstWhere((p) => p['name'] == _selectedPhone2, orElse: () => phones[0]);
+
+          final score1 = (phone1['score'] ?? 0) as num;
+          final score2 = (phone2['score'] ?? 0) as num;
+          final winner = score1 >= score2 ? phone1 : phone2;
+          final winnerScore = score1 >= score2 ? score1 : score2;
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
               children: [
-                Expanded(child: _buildPhoneSelector('Phone 1', 'Redmi Note 15 Pro 5G')),
-                const SizedBox(width: 10),
-                Expanded(child: _buildPhoneSelector('Phone 2', 'Samsung Galaxy A56 5G')),
+                Row(
+                  children: [
+                    Expanded(child: _buildPhoneSelector('Phone 1', phones, _selectedPhone1!, (value) {
+                      setState(() => _selectedPhone1 = value);
+                    })),
+                    const SizedBox(width: 10),
+                    Expanded(child: _buildPhoneSelector('Phone 2', phones, _selectedPhone2!, (value) {
+                      setState(() => _selectedPhone2 = value);
+                    })),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(20)),
+                  child: Column(
+                    children: [
+                      const Icon(Icons.emoji_events, size: 40, color: Color(0xFFF57C00)),
+                      const SizedBox(height: 10),
+                      const Text('Higher overall score', style: TextStyle(fontWeight: FontWeight.bold)),
+                      Text(winner['name'] ?? '', style: const TextStyle(color: Color(0xFFF57C00), fontSize: 18, fontWeight: FontWeight.bold)),
+                      Text('Score: $winnerScore/100', style: const TextStyle(color: Colors.grey)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                _buildSpecRow('Brand', phone1['brand'] ?? '-', phone2['brand'] ?? '-'),
+                _buildSpecRow('Chipset', phone1['chipset'] ?? '-', phone2['chipset'] ?? '-'),
+                _buildSpecRow('Display', phone1['display'] ?? '-', phone2['display'] ?? '-'),
+                _buildSpecRow('Camera', phone1['camera'] ?? '-', phone2['camera'] ?? '-'),
+                _buildSpecRow('Battery', phone1['battery'] ?? '-', phone2['battery'] ?? '-'),
+                _buildSpecRow('RAM', '${phone1['ram'] ?? '-'} GB', '${phone2['ram'] ?? '-'} GB'),
               ],
             ),
-            const SizedBox(height: 20),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(20)),
-              child: const Column(
-                children: [
-                  Icon(Icons.emoji_events, size: 40, color: Color(0xFFF57C00)),
-                  SizedBox(height: 10),
-                  Text('Higher overall score', style: TextStyle(fontWeight: FontWeight.bold)),
-                  Text('Redmi Note 15 Pro 5G', style: TextStyle(color: Color(0xFFF57C00), fontSize: 18, fontWeight: FontWeight.bold)),
-                  Text('Demo score: 78/100', style: TextStyle(color: Colors.grey)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            _buildSpecRow('Brand', 'Xiaomi', 'Samsung'),
-            _buildSpecRow('Chipset', 'Dimensity 7400', 'Exynos 1580'),
-            _buildSpecRow('Display', '6.7-inch AMOLED', '6.7-inch Super AMOLED'),
-            _buildSpecRow('Camera', '200MP main', '50MP main'),
-            _buildSpecRow('Battery', '6000mAh', '5000mAh'),
-            _buildSpecRow('RAM', '8 GB', '8 GB'),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildPhoneSelector(String label, String phoneName) {
+  Widget _buildPhoneSelector(String label, List<Map<String, dynamic>> phones, String selectedValue, Function(String) onChanged) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
         const SizedBox(height: 8),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade300)),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(child: Text(phoneName, overflow: TextOverflow.ellipsis)),
-              const Icon(Icons.arrow_drop_down),
-            ],
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: selectedValue,
+              isExpanded: true,
+              items: phones.map((phone) {
+                return DropdownMenuItem<String>(value: phone['name'], child: Text(phone['name'] ?? ''));
+              }).toList(),
+              onChanged: (value) {
+                if (value != null) onChanged(value);
+              },
+            ),
           ),
         ),
       ],
@@ -503,6 +541,10 @@ class MobileAdminPage extends StatelessWidget {
     final priceController = TextEditingController(text: data['price']?.toString());
     final chipsetController = TextEditingController(text: data['chipset']);
     final ramController = TextEditingController(text: data['ram']);
+    final displayController = TextEditingController(text: data['display']);
+    final cameraController = TextEditingController(text: data['camera']);
+    final batteryController = TextEditingController(text: data['battery']);
+    final scoreController = TextEditingController(text: data['score']?.toString());
 
     showDialog(
       context: context,
@@ -517,6 +559,10 @@ class MobileAdminPage extends StatelessWidget {
               TextField(controller: priceController, decoration: const InputDecoration(labelText: 'Price'), keyboardType: TextInputType.number),
               TextField(controller: chipsetController, decoration: const InputDecoration(labelText: 'Chipset')),
               TextField(controller: ramController, decoration: const InputDecoration(labelText: 'RAM (GB)')),
+              TextField(controller: displayController, decoration: const InputDecoration(labelText: 'Display')),
+              TextField(controller: cameraController, decoration: const InputDecoration(labelText: 'Camera')),
+              TextField(controller: batteryController, decoration: const InputDecoration(labelText: 'Battery')),
+              TextField(controller: scoreController, decoration: const InputDecoration(labelText: 'Score (0-100)'), keyboardType: TextInputType.number),
             ],
           ),
         ),
@@ -530,6 +576,10 @@ class MobileAdminPage extends StatelessWidget {
                 'price': double.tryParse(priceController.text) ?? 0,
                 'chipset': chipsetController.text,
                 'ram': ramController.text,
+                'display': displayController.text,
+                'camera': cameraController.text,
+                'battery': batteryController.text,
+                'score': int.tryParse(scoreController.text) ?? 0,
               };
               if (docId == null) {
                 await FirebaseFirestore.instance.collection('mobiles').add(newData);
