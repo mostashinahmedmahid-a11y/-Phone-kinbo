@@ -6,21 +6,22 @@ import 'package:firebase_auth/firebase_auth.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
-  runApp(const PhoneKinboApp());
+  runApp(const PhoneDekboApp());
 }
 
-class PhoneKinboApp extends StatelessWidget {
-  const PhoneKinboApp({super.key});
+class PhoneDekboApp extends StatelessWidget {
+  const PhoneDekboApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Phone Kinbo',
+      title: 'Phone Dekbo',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        primaryColor: const Color(0xFFF57C00),
+        primaryColor: const Color(0xFFFF6B00),
         scaffoldBackgroundColor: const Color(0xFFF7F7F7),
         useMaterial3: true,
+        fontFamily: 'Roboto',
       ),
       home: const AuthWrapper(),
     );
@@ -39,10 +40,7 @@ class AuthWrapper extends StatelessWidget {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
-        if (snapshot.hasData) {
-          return const MainScreen(isAdmin: true);
-        }
-        return const MainScreen(isAdmin: false);
+        return MainScreen(isAdmin: snapshot.hasData);
       },
     );
   }
@@ -67,11 +65,12 @@ class _MainScreenState extends State<MainScreen> {
             const HomePage(),
             const ComparePage(),
             const MobileAdminPage(),
-            const ShopAdminPage(),
+            const ShopsPage(),
           ]
         : [
             const HomePage(),
             const ComparePage(),
+            const ShopsPage(),
           ];
 
     final List<BottomNavigationBarItem> navItems = widget.isAdmin
@@ -84,6 +83,7 @@ class _MainScreenState extends State<MainScreen> {
         : const [
             BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
             BottomNavigationBarItem(icon: Icon(Icons.compare_arrows), label: 'Compare'),
+            BottomNavigationBarItem(icon: Icon(Icons.store), label: 'Shops'),
           ];
 
     return Scaffold(
@@ -91,13 +91,9 @@ class _MainScreenState extends State<MainScreen> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         type: BottomNavigationBarType.fixed,
-        selectedItemColor: const Color(0xFFF57C00),
+        selectedItemColor: const Color(0xFFFF6B00),
         unselectedItemColor: Colors.grey,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
+        onTap: (index) => setState(() => _currentIndex = index),
         items: navItems,
       ),
     );
@@ -121,8 +117,8 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Phone Kinbo',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24),
+          'Phone Dekbo',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 26, color: Color(0xFFFF6B00)),
         ),
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -156,7 +152,7 @@ class _HomePageState extends State<HomePage> {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFFFFA726), Color(0xFFF57C00)],
+                  colors: [Color(0xFFFFA726), Color(0xFFFF6B00)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -180,11 +176,7 @@ class _HomePageState extends State<HomePage> {
                 fillColor: Colors.white,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
               ),
-              onChanged: (value) {
-                setState(() {
-                  _searchQuery = value.toLowerCase();
-                });
-              },
+              onChanged: (value) => setState(() => _searchQuery = value.toLowerCase()),
             ),
             const SizedBox(height: 20),
             SizedBox(
@@ -197,6 +189,7 @@ class _HomePageState extends State<HomePage> {
                   _buildBrandChip('Samsung'),
                   _buildBrandChip('iQOO'),
                   _buildBrandChip('realme'),
+                  _buildBrandChip('Vivo'),
                 ],
               ),
             ),
@@ -247,15 +240,11 @@ class _HomePageState extends State<HomePage> {
       child: ChoiceChip(
         label: Text(brand),
         selected: isSelected,
-        onSelected: (selected) {
-          setState(() {
-            _selectedBrand = brand;
-          });
-        },
+        onSelected: (selected) => setState(() => _selectedBrand = brand),
         selectedColor: const Color(0xFFFFE0B2),
         backgroundColor: Colors.white,
         labelStyle: TextStyle(
-          color: isSelected ? const Color(0xFFF57C00) : Colors.black87,
+          color: isSelected ? const Color(0xFFFF6B00) : Colors.black87,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
       ),
@@ -270,12 +259,10 @@ class _HomePageState extends State<HomePage> {
       color: Colors.white,
       child: InkWell(
         borderRadius: BorderRadius.circular(15),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => PhoneDetailPage(data: data)),
-          );
-        },
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => PhoneDetailPage(data: data)),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(12.0),
           child: Row(
@@ -288,7 +275,7 @@ class _HomePageState extends State<HomePage> {
                         width: 80,
                         height: 100,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => _placeholderIcon(),
+                        errorBuilder: (c, e, s) => _placeholderIcon(),
                       )
                     : _placeholderIcon(),
               ),
@@ -303,11 +290,11 @@ class _HomePageState extends State<HomePage> {
                     const SizedBox(height: 8),
                     Text('${data['chipset'] ?? ''} • ${data['ram'] ?? ''} GB RAM', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                     const SizedBox(height: 8),
-                    Text('৳ ${(data['price'] ?? 0).toInt()}', style: const TextStyle(color: Color(0xFFF57C00), fontWeight: FontWeight.bold, fontSize: 16)),
+                    Text('৳ ${(data['price'] ?? 0).toInt()}', style: const TextStyle(color: Color(0xFFFF6B00), fontWeight: FontWeight.bold, fontSize: 16)),
                   ],
                 ),
               ),
-              const Icon(Icons.compare_arrows, color: Color(0xFFF57C00)),
+              const Icon(Icons.compare_arrows, color: Color(0xFFFF6B00)),
             ],
           ),
         ),
@@ -319,11 +306,8 @@ class _HomePageState extends State<HomePage> {
     return Container(
       width: 80,
       height: 100,
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF3E0),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: const Icon(Icons.phone_android, size: 40, color: Color(0xFFF57C00)),
+      decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(10)),
+      child: const Icon(Icons.phone_android, size: 40, color: Color(0xFFFF6B00)),
     );
   }
 }
@@ -377,13 +361,9 @@ class _ComparePageState extends State<ComparePage> {
               children: [
                 Row(
                   children: [
-                    Expanded(child: _buildPhoneSelector('Phone 1', phones, _selectedPhone1!, (value) {
-                      setState(() => _selectedPhone1 = value);
-                    })),
+                    Expanded(child: _buildPhoneSelector('Phone 1', phones, _selectedPhone1!, (value) => setState(() => _selectedPhone1 = value))),
                     const SizedBox(width: 10),
-                    Expanded(child: _buildPhoneSelector('Phone 2', phones, _selectedPhone2!, (value) {
-                      setState(() => _selectedPhone2 = value);
-                    })),
+                    Expanded(child: _buildPhoneSelector('Phone 2', phones, _selectedPhone2!, (value) => setState(() => _selectedPhone2 = value))),
                   ],
                 ),
                 const SizedBox(height: 20),
@@ -393,10 +373,10 @@ class _ComparePageState extends State<ComparePage> {
                   decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(20)),
                   child: Column(
                     children: [
-                      const Icon(Icons.emoji_events, size: 40, color: Color(0xFFF57C00)),
+                      const Icon(Icons.emoji_events, size: 40, color: Color(0xFFFF6B00)),
                       const SizedBox(height: 10),
                       const Text('Higher overall score', style: TextStyle(fontWeight: FontWeight.bold)),
-                      Text(winner['name'] ?? '', style: const TextStyle(color: Color(0xFFF57C00), fontSize: 18, fontWeight: FontWeight.bold)),
+                      Text(winner['name'] ?? '', style: const TextStyle(color: Color(0xFFFF6B00), fontSize: 18, fontWeight: FontWeight.bold)),
                       Text('Score: $winnerScore/100', style: const TextStyle(color: Colors.grey)),
                     ],
                   ),
@@ -408,6 +388,7 @@ class _ComparePageState extends State<ComparePage> {
                 _buildSpecRow(Icons.camera_alt, 'Camera', phone1['camera'] ?? '-', phone2['camera'] ?? '-'),
                 _buildSpecRow(Icons.battery_full, 'Battery', phone1['battery'] ?? '-', phone2['battery'] ?? '-'),
                 _buildSpecRow(Icons.sd_storage, 'RAM', '${phone1['ram'] ?? '-'} GB', '${phone2['ram'] ?? '-'} GB'),
+                _buildSpecRow(Icons.attach_money, 'Price', '৳ ${(phone1['price'] ?? 0).toInt()}', '৳ ${(phone2['price'] ?? 0).toInt()}'),
               ],
             ),
           );
@@ -429,12 +410,8 @@ class _ComparePageState extends State<ComparePage> {
             child: DropdownButton<String>(
               value: selectedValue,
               isExpanded: true,
-              items: phones.map((phone) {
-                return DropdownMenuItem<String>(value: phone['name'], child: Text(phone['name'] ?? ''));
-              }).toList(),
-              onChanged: (value) {
-                if (value != null) onChanged(value);
-              },
+              items: phones.map((phone) => DropdownMenuItem<String>(value: phone['name'], child: Text(phone['name'] ?? ''))).toList(),
+              onChanged: (value) { if (value != null) onChanged(value); },
             ),
           ),
         ),
@@ -492,14 +469,14 @@ class PhoneDetailPage extends StatelessWidget {
                         data['imageUrl'],
                         height: 220,
                         fit: BoxFit.contain,
-                        errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 120, color: Color(0xFFF57C00)),
+                        errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 120, color: Color(0xFFFF6B00)),
                       ),
                     )
                   : Container(
                       height: 200,
                       width: 200,
                       decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(20)),
-                      child: const Icon(Icons.phone_android, size: 100, color: Color(0xFFF57C00)),
+                      child: const Icon(Icons.phone_android, size: 100, color: Color(0xFFFF6B00)),
                     ),
             ),
             const SizedBox(height: 20),
@@ -507,7 +484,7 @@ class PhoneDetailPage extends StatelessWidget {
             const SizedBox(height: 4),
             Text(data['brand'] ?? '', style: const TextStyle(fontSize: 16, color: Colors.grey)),
             const SizedBox(height: 12),
-            Text('৳ ${(data['price'] ?? 0).toInt()}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFF57C00))),
+            Text('৳ ${(data['price'] ?? 0).toInt()}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFFF6B00))),
             const SizedBox(height: 20),
             const Text('Specifications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
@@ -530,7 +507,7 @@ class PhoneDetailPage extends StatelessWidget {
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
       child: Row(
         children: [
-          Icon(icon, color: const Color(0xFFF57C00)),
+          Icon(icon, color: const Color(0xFFFF6B00)),
           const SizedBox(width: 12),
           Text(title, style: const TextStyle(color: Colors.grey, fontSize: 14)),
           const Spacer(),
@@ -543,7 +520,7 @@ class PhoneDetailPage extends StatelessWidget {
   }
 }
 
-// ---------------- অ্যাডমিন লগইন পেজ ----------------
+// ---------------- অ্যাডমিন লগইন ----------------
 class AdminLoginPage extends StatefulWidget {
   const AdminLoginPage({super.key});
 
@@ -581,7 +558,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
             TextField(controller: _passController, decoration: const InputDecoration(labelText: 'Password'), obscureText: true),
             const SizedBox(height: 20),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF57C00), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6B00), foregroundColor: Colors.white),
               onPressed: login,
               child: const Text('Login'),
             ),
@@ -631,7 +608,7 @@ class MobileAdminPage extends StatelessWidget {
         },
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFFF57C00),
+        backgroundColor: const Color(0xFFFF6B00),
         child: const Icon(Icons.add, color: Colors.white),
         onPressed: () => _showMobileDialog(context, null, {}),
       ),
@@ -702,85 +679,45 @@ class MobileAdminPage extends StatelessWidget {
   }
 }
 
-// ---------------- দোকান অ্যাডমিন প্যানেল ----------------
-class ShopAdminPage extends StatelessWidget {
-  const ShopAdminPage({super.key});
+// ---------------- দোকান পেজ (নতুন) ----------------
+class ShopsPage extends StatelessWidget {
+  const ShopsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Manage Shops')),
+      appBar: AppBar(
+        title: const Text('Shops', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+      ),
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance.collection('shops').snapshots(),
         builder: (context, snapshot) {
-          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+            return const Center(child: Text('কোনো দোকান পাওয়া যায়নি।'));
+          }
           final shops = snapshot.data!.docs;
           return ListView.builder(
+            padding: const EdgeInsets.all(16),
             itemCount: shops.length,
             itemBuilder: (context, index) {
               final data = shops[index].data() as Map<String, dynamic>;
-              return ListTile(
-                title: Text(data['shopName'] ?? 'No Shop Name'),
-                subtitle: Text(data['address'] ?? ''),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.edit, color: Colors.blue),
-                      onPressed: () => _showShopDialog(context, shops[index].id, data),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete, color: Colors.red),
-                      onPressed: () => FirebaseFirestore.instance.collection('shops').doc(shops[index].id).delete(),
-                    ),
-                  ],
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                child: ListTile(
+                  leading: const Icon(Icons.store, color: Color(0xFFFF6B00), size: 32),
+                  title: Text(data['shopName'] ?? 'No Shop Name', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(data['address'] ?? ''),
                 ),
               );
             },
           );
         },
-      ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFFF57C00),
-        child: const Icon(Icons.add, color: Colors.white),
-        onPressed: () => _showShopDialog(context, null, {}),
-      ),
-    );
-  }
-
-  void _showShopDialog(BuildContext context, String? docId, Map<String, dynamic> data) {
-    final shopController = TextEditingController(text: data['shopName']);
-    final addressController = TextEditingController(text: data['address']);
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(docId == null ? 'Add Shop' : 'Edit Shop'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: shopController, decoration: const InputDecoration(labelText: 'Shop Name')),
-            TextField(controller: addressController, decoration: const InputDecoration(labelText: 'Address')),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              final newData = {
-                'shopName': shopController.text,
-                'address': addressController.text,
-              };
-              if (docId == null) {
-                await FirebaseFirestore.instance.collection('shops').add(newData);
-              } else {
-                await FirebaseFirestore.instance.collection('shops').doc(docId).update(newData);
-              }
-              Navigator.pop(context);
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
   }
