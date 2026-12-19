@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'dart:io';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,14 +24,12 @@ class PhoneDekboApp extends StatelessWidget {
         primaryColor: const Color(0xFFFF6B00),
         scaffoldBackgroundColor: const Color(0xFFF7F7F7),
         useMaterial3: true,
-        fontFamily: 'Roboto',
       ),
       home: const AuthWrapper(),
     );
   }
 }
 
-// ১. লগইন চেক
 class AuthWrapper extends StatelessWidget {
   const AuthWrapper({super.key});
 
@@ -46,7 +47,6 @@ class AuthWrapper extends StatelessWidget {
   }
 }
 
-// ২. মেইন স্ক্রিন
 class MainScreen extends StatefulWidget {
   final bool isAdmin;
   const MainScreen({super.key, required this.isAdmin});
@@ -65,7 +65,7 @@ class _MainScreenState extends State<MainScreen> {
             const HomePage(),
             const ComparePage(),
             const MobileAdminPage(),
-            const ShopsPage(),
+            const ShopAdminPage(),
           ]
         : [
             const HomePage(),
@@ -569,7 +569,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- মোবাইল অ্যাডমিন প্যানেল ----------------
+// ---------------- মোবাইল অ্যাডমিন প্যানেল (ছবি আপলোডসহ) ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
@@ -625,61 +625,98 @@ class MobileAdminPage extends StatelessWidget {
     final cameraController = TextEditingController(text: data['camera']);
     final batteryController = TextEditingController(text: data['battery']);
     final scoreController = TextEditingController(text: data['score']?.toString());
-    final imageUrlController = TextEditingController(text: data['imageUrl'] ?? '');
+    String? imageUrl = data['imageUrl'];
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(docId == null ? 'Add Mobile' : 'Edit Mobile'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Mobile Name')),
-              TextField(controller: brandController, decoration: const InputDecoration(labelText: 'Brand (e.g. Xiaomi)')),
-              TextField(controller: priceController, decoration: const InputDecoration(labelText: 'Price'), keyboardType: TextInputType.number),
-              TextField(controller: chipsetController, decoration: const InputDecoration(labelText: 'Chipset')),
-              TextField(controller: ramController, decoration: const InputDecoration(labelText: 'RAM (GB)')),
-              TextField(controller: displayController, decoration: const InputDecoration(labelText: 'Display')),
-              TextField(controller: cameraController, decoration: const InputDecoration(labelText: 'Camera')),
-              TextField(controller: batteryController, decoration: const InputDecoration(labelText: 'Battery')),
-              TextField(controller: scoreController, decoration: const InputDecoration(labelText: 'Score (0-100)'), keyboardType: TextInputType.number),
-              TextField(controller: imageUrlController, decoration: const InputDecoration(labelText: 'Image URL (optional)')),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) {
+          Future<void> pickAndUpload() async {
+            final picker = ImagePicker();
+            final pickedFile = await picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
+            if (pickedFile != null) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ছবি আপলোড হচ্ছে...')));
+              final file = File(pickedFile.path);
+              final ref = FirebaseStorage.instance.ref().child('mobiles/${DateTime.now().millisecondsSinceEpoch}.jpg');
+              await ref.putFile(file);
+              final url = await ref.getDownloadURL();
+              setState(() {
+                imageUrl = url;
+              });
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ছবি আপলোড সম্পন্ন! ✅')));
+            }
+          }
+
+          return AlertDialog(
+            title: Text(docId == null ? 'Add Mobile' : 'Edit Mobile'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Mobile Name')),
+                  TextField(controller: brandController, decoration: const InputDecoration(labelText: 'Brand (e.g. Xiaomi)')),
+                  TextField(controller: priceController, decoration: const InputDecoration(labelText: 'Price'), keyboardType: TextInputType.number),
+                  TextField(controller: chipsetController, decoration: const InputDecoration(labelText: 'Chipset')),
+                  TextField(controller: ramController, decoration: const InputDecoration(labelText: 'RAM (GB)')),
+                  TextField(controller: displayController, decoration: const InputDecoration(labelText: 'Display')),
+                  TextField(controller: cameraController, decoration: const InputDecoration(labelText: 'Camera')),
+                  TextField(controller: batteryController, decoration: const InputDecoration(labelText: 'Battery')),
+                  TextField(controller: scoreController, decoration: const InputDecoration(labelText: 'Score (0-100)'), keyboardType: TextInputType.number),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: pickAndUpload,
+                        icon: const Icon(Icons.upload),
+                        label: const Text('Choose Image'),
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6B00), foregroundColor: Colors.white),
+                      ),
+                      const SizedBox(width: 8),
+                      if (imageUrl != null && imageUrl!.isNotEmpty)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(imageUrl!, width: 60, height: 60, fit: BoxFit.cover,
+                            errorBuilder: (c, e, s) => const Icon(Icons.error)),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: () async {
+                  final newData = {
+                    'name': nameController.text,
+                    'brand': brandController.text,
+                    'price': double.tryParse(priceController.text) ?? 0,
+                    'chipset': chipsetController.text,
+                    'ram': ramController.text,
+                    'display': displayController.text,
+                    'camera': cameraController.text,
+                    'battery': batteryController.text,
+                    'score': int.tryParse(scoreController.text) ?? 0,
+                    'imageUrl': imageUrl ?? '',
+                  };
+                  if (docId == null) {
+                    await FirebaseFirestore.instance.collection('mobiles').add(newData);
+                  } else {
+                    await FirebaseFirestore.instance.collection('mobiles').doc(docId).update(newData);
+                  }
+                  Navigator.pop(dialogContext);
+                },
+                child: const Text('Save'),
+              ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              final newData = {
-                'name': nameController.text,
-                'brand': brandController.text,
-                'price': double.tryParse(priceController.text) ?? 0,
-                'chipset': chipsetController.text,
-                'ram': ramController.text,
-                'display': displayController.text,
-                'camera': cameraController.text,
-                'battery': batteryController.text,
-                'score': int.tryParse(scoreController.text) ?? 0,
-                'imageUrl': imageUrlController.text,
-              };
-              if (docId == null) {
-                await FirebaseFirestore.instance.collection('mobiles').add(newData);
-              } else {
-                await FirebaseFirestore.instance.collection('mobiles').doc(docId).update(newData);
-              }
-              Navigator.pop(context);
-            },
-            child: const Text('Save'),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 }
 
-// ---------------- দোকান পেজ (নতুন) ----------------
+// ---------------- দোকান পেজ (সাধারণ ইউজার) ----------------
 class ShopsPage extends StatelessWidget {
   const ShopsPage({super.key});
 
@@ -718,6 +755,90 @@ class ShopsPage extends StatelessWidget {
             },
           );
         },
+      ),
+    );
+  }
+}
+
+// ---------------- দোকান অ্যাডমিন প্যানেল ----------------
+class ShopAdminPage extends StatelessWidget {
+  const ShopAdminPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Manage Shops')),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance.collection('shops').snapshots(),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final shops = snapshot.data!.docs;
+          return ListView.builder(
+            itemCount: shops.length,
+            itemBuilder: (context, index) {
+              final data = shops[index].data() as Map<String, dynamic>;
+              return ListTile(
+                title: Text(data['shopName'] ?? 'No Shop Name'),
+                subtitle: Text(data['address'] ?? ''),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit, color: Colors.blue),
+                      onPressed: () => _showShopDialog(context, shops[index].id, data),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      onPressed: () => FirebaseFirestore.instance.collection('shops').doc(shops[index].id).delete(),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: const Color(0xFFFF6B00),
+        child: const Icon(Icons.add, color: Colors.white),
+        onPressed: () => _showShopDialog(context, null, {}),
+      ),
+    );
+  }
+
+  void _showShopDialog(BuildContext context, String? docId, Map<String, dynamic> data) {
+    final shopController = TextEditingController(text: data['shopName']);
+    final addressController = TextEditingController(text: data['address']);
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(docId == null ? 'Add Shop' : 'Edit Shop'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: shopController, decoration: const InputDecoration(labelText: 'Shop Name')),
+            TextField(controller: addressController, decoration: const InputDecoration(labelText: 'Address')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final newData = {
+                'shopName': shopController.text,
+                'address': addressController.text,
+              };
+              if (docId == null) {
+                await FirebaseFirestore.instance.collection('shops').add(newData);
+              } else {
+                await FirebaseFirestore.instance.collection('shops').doc(docId).update(newData);
+              }
+              Navigator.pop(context);
+            },
+            child: const Text('Save'),
+          ),
+        ],
       ),
     );
   }
