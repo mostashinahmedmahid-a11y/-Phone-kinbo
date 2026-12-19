@@ -27,7 +27,7 @@ class PhoneKinboApp extends StatelessWidget {
   }
 }
 
-// ১. লগইন চেক (Auth Wrapper)
+// ১. লগইন চেক
 class AuthWrapper extends StatelessWidget {
   const AuthWrapper({super.key});
 
@@ -172,7 +172,6 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             const SizedBox(height: 20),
-
             TextField(
               decoration: InputDecoration(
                 hintText: 'Search phone or brand...',
@@ -188,7 +187,6 @@ class _HomePageState extends State<HomePage> {
               },
             ),
             const SizedBox(height: 20),
-
             SizedBox(
               height: 40,
               child: ListView(
@@ -203,10 +201,8 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             const SizedBox(height: 20),
-
             const Text('Popular phones', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
-
             StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance.collection('mobiles').snapshots(),
               builder: (context, snapshot) {
@@ -233,7 +229,7 @@ class _HomePageState extends State<HomePage> {
                   itemCount: mobiles.length,
                   itemBuilder: (context, index) {
                     final data = mobiles[index].data() as Map<String, dynamic>;
-                    return _buildPhoneCard(data);
+                    return _buildPhoneCard(context, data);
                   },
                 );
               },
@@ -266,51 +262,73 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildPhoneCard(Map<String, dynamic> data) {
+  Widget _buildPhoneCard(BuildContext context, Map<String, dynamic> data) {
+    final hasImage = data['imageUrl'] != null && data['imageUrl'].toString().isNotEmpty;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
       color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Row(
-          children: [
-            Container(
-              width: 80,
-              height: 100,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF3E0),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => PhoneDetailPage(data: data)),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(12.0),
+          child: Row(
+            children: [
+              ClipRRect(
                 borderRadius: BorderRadius.circular(10),
+                child: hasImage
+                    ? Image.network(
+                        data['imageUrl'],
+                        width: 80,
+                        height: 100,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => _placeholderIcon(),
+                      )
+                    : _placeholderIcon(),
               ),
-              child: const Icon(Icons.phone_android, size: 40, color: Color(0xFFF57C00)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(data['name'] ?? 'Unknown Phone', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text(data['brand'] ?? 'Unknown Brand', style: const TextStyle(color: Colors.grey)),
-                  const SizedBox(height: 8),
-                  Text('${data['chipset'] ?? ''} • ${data['ram'] ?? ''} GB RAM', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                  const SizedBox(height: 8),
-                  Text('৳ ${data['price'] ?? '0'}', style: const TextStyle(color: Color(0xFFF57C00), fontWeight: FontWeight.bold, fontSize: 16)),
-                ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(data['name'] ?? 'Unknown Phone', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 4),
+                    Text(data['brand'] ?? 'Unknown Brand', style: const TextStyle(color: Colors.grey)),
+                    const SizedBox(height: 8),
+                    Text('${data['chipset'] ?? ''} • ${data['ram'] ?? ''} GB RAM', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    const SizedBox(height: 8),
+                    Text('৳ ${(data['price'] ?? 0).toInt()}', style: const TextStyle(color: Color(0xFFF57C00), fontWeight: FontWeight.bold, fontSize: 16)),
+                  ],
+                ),
               ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.compare_arrows, color: Color(0xFFF57C00)),
-              onPressed: () {},
-            ),
-          ],
+              const Icon(Icons.compare_arrows, color: Color(0xFFF57C00)),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  Widget _placeholderIcon() {
+    return Container(
+      width: 80,
+      height: 100,
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3E0),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: const Icon(Icons.phone_android, size: 40, color: Color(0xFFF57C00)),
+    );
+  }
 }
 
-// ---------------- কম্পেয়ার পেজ (ডায়নামিক) ----------------
+// ---------------- কম্পেয়ার পেজ ----------------
 class ComparePage extends StatefulWidget {
   const ComparePage({super.key});
 
@@ -384,12 +402,12 @@ class _ComparePageState extends State<ComparePage> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                _buildSpecRow('Brand', phone1['brand'] ?? '-', phone2['brand'] ?? '-'),
-                _buildSpecRow('Chipset', phone1['chipset'] ?? '-', phone2['chipset'] ?? '-'),
-                _buildSpecRow('Display', phone1['display'] ?? '-', phone2['display'] ?? '-'),
-                _buildSpecRow('Camera', phone1['camera'] ?? '-', phone2['camera'] ?? '-'),
-                _buildSpecRow('Battery', phone1['battery'] ?? '-', phone2['battery'] ?? '-'),
-                _buildSpecRow('RAM', '${phone1['ram'] ?? '-'} GB', '${phone2['ram'] ?? '-'} GB'),
+                _buildSpecRow(Icons.business, 'Brand', phone1['brand'] ?? '-', phone2['brand'] ?? '-'),
+                _buildSpecRow(Icons.memory, 'Chipset', phone1['chipset'] ?? '-', phone2['chipset'] ?? '-'),
+                _buildSpecRow(Icons.smartphone, 'Display', phone1['display'] ?? '-', phone2['display'] ?? '-'),
+                _buildSpecRow(Icons.camera_alt, 'Camera', phone1['camera'] ?? '-', phone2['camera'] ?? '-'),
+                _buildSpecRow(Icons.battery_full, 'Battery', phone1['battery'] ?? '-', phone2['battery'] ?? '-'),
+                _buildSpecRow(Icons.sd_storage, 'RAM', '${phone1['ram'] ?? '-'} GB', '${phone2['ram'] ?? '-'} GB'),
               ],
             ),
           );
@@ -424,7 +442,7 @@ class _ComparePageState extends State<ComparePage> {
     );
   }
 
-  Widget _buildSpecRow(String title, String value1, String value2) {
+  Widget _buildSpecRow(IconData icon, String title, String value1, String value2) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 16),
@@ -432,7 +450,14 @@ class _ComparePageState extends State<ComparePage> {
       child: Row(
         children: [
           Expanded(child: Text(value1, style: const TextStyle(fontWeight: FontWeight.bold))),
-          Text(title, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: Colors.grey),
+              const SizedBox(width: 4),
+              Text(title, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            ],
+          ),
           Expanded(child: Text(value2, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold))),
         ],
       ),
@@ -440,7 +465,85 @@ class _ComparePageState extends State<ComparePage> {
   }
 }
 
-// ---------------- ৩. অ্যাডমিন লগইন পেজ ----------------
+// ---------------- ফুল স্পেসিফিকেশন পেজ ----------------
+class PhoneDetailPage extends StatelessWidget {
+  final Map<String, dynamic> data;
+  const PhoneDetailPage({super.key, required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final hasImage = data['imageUrl'] != null && data['imageUrl'].toString().isNotEmpty;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(data['name'] ?? 'Phone Details'),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: hasImage
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Image.network(
+                        data['imageUrl'],
+                        height: 220,
+                        fit: BoxFit.contain,
+                        errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 120, color: Color(0xFFF57C00)),
+                      ),
+                    )
+                  : Container(
+                      height: 200,
+                      width: 200,
+                      decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(20)),
+                      child: const Icon(Icons.phone_android, size: 100, color: Color(0xFFF57C00)),
+                    ),
+            ),
+            const SizedBox(height: 20),
+            Text(data['name'] ?? '', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text(data['brand'] ?? '', style: const TextStyle(fontSize: 16, color: Colors.grey)),
+            const SizedBox(height: 12),
+            Text('৳ ${(data['price'] ?? 0).toInt()}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFF57C00))),
+            const SizedBox(height: 20),
+            const Text('Specifications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            _specItem(Icons.memory, 'Chipset', data['chipset'] ?? '-'),
+            _specItem(Icons.smartphone, 'Display', data['display'] ?? '-'),
+            _specItem(Icons.camera_alt, 'Camera', data['camera'] ?? '-'),
+            _specItem(Icons.battery_full, 'Battery', data['battery'] ?? '-'),
+            _specItem(Icons.sd_storage, 'RAM', '${data['ram'] ?? '-'} GB'),
+            _specItem(Icons.star, 'Score', '${data['score'] ?? '-'}/100'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _specItem(IconData icon, String title, String value) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        children: [
+          Icon(icon, color: const Color(0xFFF57C00)),
+          const SizedBox(width: 12),
+          Text(title, style: const TextStyle(color: Colors.grey, fontSize: 14)),
+          const Spacer(),
+          Expanded(
+            child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- অ্যাডমিন লগইন পেজ ----------------
 class AdminLoginPage extends StatefulWidget {
   const AdminLoginPage({super.key});
 
@@ -479,8 +582,8 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
             const SizedBox(height: 20),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF57C00), foregroundColor: Colors.white),
-              onPressed: login, 
-              child: const Text('Login')
+              onPressed: login,
+              child: const Text('Login'),
             ),
           ],
         ),
@@ -489,7 +592,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- ৪. মোবাইল অ্যাডমিন প্যানেল ----------------
+// ---------------- মোবাইল অ্যাডমিন প্যানেল ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
@@ -508,7 +611,7 @@ class MobileAdminPage extends StatelessWidget {
               final data = mobiles[index].data() as Map<String, dynamic>;
               return ListTile(
                 title: Text(data['name'] ?? 'No Name'),
-                subtitle: Text('৳ ${data['price']} | ${data['brand']}'),
+                subtitle: Text('৳ ${(data['price'] ?? 0).toInt()} | ${data['brand']}'),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -545,6 +648,7 @@ class MobileAdminPage extends StatelessWidget {
     final cameraController = TextEditingController(text: data['camera']);
     final batteryController = TextEditingController(text: data['battery']);
     final scoreController = TextEditingController(text: data['score']?.toString());
+    final imageUrlController = TextEditingController(text: data['imageUrl'] ?? '');
 
     showDialog(
       context: context,
@@ -563,6 +667,7 @@ class MobileAdminPage extends StatelessWidget {
               TextField(controller: cameraController, decoration: const InputDecoration(labelText: 'Camera')),
               TextField(controller: batteryController, decoration: const InputDecoration(labelText: 'Battery')),
               TextField(controller: scoreController, decoration: const InputDecoration(labelText: 'Score (0-100)'), keyboardType: TextInputType.number),
+              TextField(controller: imageUrlController, decoration: const InputDecoration(labelText: 'Image URL (optional)')),
             ],
           ),
         ),
@@ -580,6 +685,7 @@ class MobileAdminPage extends StatelessWidget {
                 'camera': cameraController.text,
                 'battery': batteryController.text,
                 'score': int.tryParse(scoreController.text) ?? 0,
+                'imageUrl': imageUrlController.text,
               };
               if (docId == null) {
                 await FirebaseFirestore.instance.collection('mobiles').add(newData);
@@ -596,7 +702,7 @@ class MobileAdminPage extends StatelessWidget {
   }
 }
 
-// ---------------- ৫. দোকান অ্যাডমিন প্যানেল ----------------
+// ---------------- দোকান অ্যাডমিন প্যানেল ----------------
 class ShopAdminPage extends StatelessWidget {
   const ShopAdminPage({super.key});
 
