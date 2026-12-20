@@ -183,10 +183,31 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   _buildBrandChip('All'),
                   _buildBrandChip('Xiaomi'),
+                  _buildBrandChip('Redmi'),
+                  _buildBrandChip('POCO'),
                   _buildBrandChip('Samsung'),
+                  _buildBrandChip('Apple'),
                   _buildBrandChip('iQOO'),
                   _buildBrandChip('realme'),
+                  _buildBrandChip('OPPO'),
+                  _buildBrandChip('OnePlus'),
+                  _buildBrandChip('Google Pixel'),
+                  _buildBrandChip('Motorola'),
                   _buildBrandChip('Vivo'),
+                  _buildBrandChip('Infinix'),
+                  _buildBrandChip('Tecno'),
+                  _buildBrandChip('itel'),
+                  _buildBrandChip('Huawei'),
+                  _buildBrandChip('Honor'),
+                  _buildBrandChip('Nothing'),
+                  _buildBrandChip('Nokia'),
+                  _buildBrandChip('ASUS'),
+                  _buildBrandChip('ZTE'),
+                  _buildBrandChip('Nubia'),
+                  _buildBrandChip('Lenovo'),
+                  _buildBrandChip('Meizu'),
+                  _buildBrandChip('Walton'),
+                  _buildBrandChip('Symphony'),
                 ],
               ),
             ),
@@ -566,7 +587,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- মোবাইল অ্যাডমিন প্যানেল (Image URL ফিল্ডসহ) ----------------
+// ---------------- মোবাইল অ্যাডমিন প্যানেল ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
