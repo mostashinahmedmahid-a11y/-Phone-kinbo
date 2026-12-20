@@ -270,7 +270,15 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildPhoneCard(BuildContext context, Map<String, dynamic> data) {
-    final hasImage = data['imageUrl'] != null && data['imageUrl'].toString().isNotEmpty;
+    // প্রথমে imageUrls[0] দেখাবে, না থাকলে imageUrl
+    String? firstImage;
+    if (data['imageUrls'] != null && (data['imageUrls'] as List).isNotEmpty) {
+      firstImage = (data['imageUrls'] as List).first.toString();
+    } else if (data['imageUrl'] != null && data['imageUrl'].toString().isNotEmpty) {
+      firstImage = data['imageUrl'].toString();
+    }
+    final hasImage = firstImage != null && firstImage.isNotEmpty;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
@@ -289,7 +297,7 @@ class _HomePageState extends State<HomePage> {
                 borderRadius: BorderRadius.circular(10),
                 child: hasImage
                     ? Image.network(
-                        data['imageUrl'],
+                        firstImage!,
                         width: 80,
                         height: 100,
                         fit: BoxFit.cover,
@@ -460,14 +468,38 @@ class _ComparePageState extends State<ComparePage> {
   }
 }
 
-// ---------------- ফুল স্পেসিফিকেশন পেজ ----------------
-class PhoneDetailPage extends StatelessWidget {
+// ---------------- ফুল স্পেসিফিকেশন পেজ (ছবির স্লাইডারসহ) ----------------
+class PhoneDetailPage extends StatefulWidget {
   final Map<String, dynamic> data;
   const PhoneDetailPage({super.key, required this.data});
 
   @override
+  State<PhoneDetailPage> createState() => _PhoneDetailPageState();
+}
+
+class _PhoneDetailPageState extends State<PhoneDetailPage> {
+  int _currentImageIndex = 0;
+
+  List<String> _getImages() {
+    List<String> images = [];
+    if (widget.data['imageUrls'] != null) {
+      for (var url in (widget.data['imageUrls'] as List)) {
+        if (url != null && url.toString().isNotEmpty) {
+          images.add(url.toString());
+        }
+      }
+    }
+    if (images.isEmpty && widget.data['imageUrl'] != null && widget.data['imageUrl'].toString().isNotEmpty) {
+      images.add(widget.data['imageUrl'].toString());
+    }
+    return images;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final hasImage = data['imageUrl'] != null && data['imageUrl'].toString().isNotEmpty;
+    final data = widget.data;
+    final images = _getImages();
+
     return Scaffold(
       appBar: AppBar(
         title: Text(data['name'] ?? 'Phone Details'),
@@ -479,24 +511,54 @@ class PhoneDetailPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: hasImage
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: Image.network(
-                        data['imageUrl'],
-                        height: 220,
-                        fit: BoxFit.contain,
-                        errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 120, color: Color(0xFFFF6B00)),
+            // ছবির স্লাইডার
+            images.isNotEmpty
+                ? Column(
+                    children: [
+                      SizedBox(
+                        height: 260,
+                        child: PageView.builder(
+                          itemCount: images.length,
+                          onPageChanged: (index) => setState(() => _currentImageIndex = index),
+                          itemBuilder: (context, index) {
+                            return ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: Image.network(
+                                images[index],
+                                fit: BoxFit.contain,
+                                errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 120, color: Color(0xFFFF6B00)),
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                    )
-                  : Container(
-                      height: 200,
-                      width: 200,
-                      decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(20)),
-                      child: const Icon(Icons.phone_android, size: 100, color: Color(0xFFFF6B00)),
-                    ),
-            ),
+                      // ডট ইন্ডিকেটর
+                      if (images.length > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(images.length, (index) {
+                              return Container(
+                                margin: const EdgeInsets.symmetric(horizontal: 4),
+                                width: _currentImageIndex == index ? 20 : 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: _currentImageIndex == index ? const Color(0xFFFF6B00) : Colors.grey.shade300,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                    ],
+                  )
+                : Container(
+                    height: 200,
+                    width: 200,
+                    decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(20)),
+                    child: const Icon(Icons.phone_android, size: 100, color: Color(0xFFFF6B00)),
+                  ),
             const SizedBox(height: 20),
             Text(data['name'] ?? '', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
@@ -587,7 +649,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- মোবাইল অ্যাডমিন প্যানেল ----------------
+// ---------------- মোবাইল অ্যাডমিন প্যানেল (Multiple Image URLs) ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
@@ -643,7 +705,15 @@ class MobileAdminPage extends StatelessWidget {
     final cameraController = TextEditingController(text: data['camera']);
     final batteryController = TextEditingController(text: data['battery']);
     final scoreController = TextEditingController(text: data['score']?.toString());
-    final imageUrlController = TextEditingController(text: data['imageUrl'] ?? '');
+
+    // imageUrls অ্যারে থেকে কমা দিয়ে জোড়া করে দেখাবে
+    String initialImageUrls = '';
+    if (data['imageUrls'] != null && (data['imageUrls'] as List).isNotEmpty) {
+      initialImageUrls = (data['imageUrls'] as List).join(', ');
+    } else if (data['imageUrl'] != null) {
+      initialImageUrls = data['imageUrl'].toString();
+    }
+    final imageUrlsController = TextEditingController(text: initialImageUrls);
 
     showDialog(
       context: context,
@@ -662,7 +732,14 @@ class MobileAdminPage extends StatelessWidget {
               TextField(controller: cameraController, decoration: const InputDecoration(labelText: 'Camera')),
               TextField(controller: batteryController, decoration: const InputDecoration(labelText: 'Battery')),
               TextField(controller: scoreController, decoration: const InputDecoration(labelText: 'Score (0-100)'), keyboardType: TextInputType.number),
-              TextField(controller: imageUrlController, decoration: const InputDecoration(labelText: 'Image URL (Cloudinary link)')),
+              TextField(
+                controller: imageUrlsController,
+                decoration: const InputDecoration(
+                  labelText: 'Image URLs (comma separated)',
+                  hintText: 'link1, link2, link3',
+                ),
+                maxLines: 3,
+              ),
             ],
           ),
         ),
@@ -670,6 +747,13 @@ class MobileAdminPage extends StatelessWidget {
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
+              // কমা দিয়ে ভেঙে লিস্ট তৈরি
+              final urls = imageUrlsController.text
+                  .split(',')
+                  .map((e) => e.trim())
+                  .where((e) => e.isNotEmpty)
+                  .toList();
+
               final newData = {
                 'name': nameController.text,
                 'brand': brandController.text,
@@ -680,7 +764,8 @@ class MobileAdminPage extends StatelessWidget {
                 'camera': cameraController.text,
                 'battery': batteryController.text,
                 'score': int.tryParse(scoreController.text) ?? 0,
-                'imageUrl': imageUrlController.text,
+                'imageUrls': urls,
+                'imageUrl': urls.isNotEmpty ? urls.first : '',
               };
               if (docId == null) {
                 await FirebaseFirestore.instance.collection('mobiles').add(newData);
@@ -790,37 +875,3 @@ class ShopAdminPage extends StatelessWidget {
   void _showShopDialog(BuildContext context, String? docId, Map<String, dynamic> data) {
     final shopController = TextEditingController(text: data['shopName']);
     final addressController = TextEditingController(text: data['address']);
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(docId == null ? 'Add Shop' : 'Edit Shop'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: shopController, decoration: const InputDecoration(labelText: 'Shop Name')),
-            TextField(controller: addressController, decoration: const InputDecoration(labelText: 'Address')),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              final newData = {
-                'shopName': shopController.text,
-                'address': addressController.text,
-              };
-              if (docId == null) {
-                await FirebaseFirestore.instance.collection('shops').add(newData);
-              } else {
-                await FirebaseFirestore.instance.collection('shops').doc(docId).update(newData);
-              }
-              Navigator.pop(context);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
-}
