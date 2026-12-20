@@ -419,12 +419,12 @@ class _ComparePageState extends State<ComparePage> {
                 ),
                 const SizedBox(height: 20),
                 _buildSpecRow(Icons.business, 'Brand', phone1['brand'] ?? '-', phone2['brand'] ?? '-'),
+                _buildSpecRow(Icons.attach_money, 'Price', '৳ ${formatPrice(phone1['price'])}', '৳ ${formatPrice(phone2['price'])}'),
                 _buildSpecRow(Icons.memory, 'Chipset', phone1['chipset'] ?? '-', phone2['chipset'] ?? '-'),
                 _buildSpecRow(Icons.smartphone, 'Display', phone1['display'] ?? '-', phone2['display'] ?? '-'),
                 _buildSpecRow(Icons.camera_alt, 'Camera', phone1['camera'] ?? '-', phone2['camera'] ?? '-'),
                 _buildSpecRow(Icons.battery_full, 'Battery', phone1['battery'] ?? '-', phone2['battery'] ?? '-'),
                 _buildSpecRow(Icons.sd_storage, 'RAM', '${phone1['ram'] ?? '-'} GB', '${phone2['ram'] ?? '-'} GB'),
-                _buildSpecRow(Icons.attach_money, 'Price', '৳ ${formatPrice(phone1['price'])}', '৳ ${formatPrice(phone2['price'])}'),
                 ..._buildDynamicSpecRows(phone1, phone2),
               ],
             ),
@@ -491,7 +491,7 @@ class _ComparePageState extends State<ComparePage> {
   }
 }
 
-// ---------------- ফুল স্পেসিফিকেশন পেজ (Quick Info সহ) ----------------
+// ---------------- ফুল স্পেসিফিকেশন পেজ ----------------
 class PhoneDetailPage extends StatefulWidget {
   final Map<String, dynamic> data;
   const PhoneDetailPage({super.key, required this.data});
@@ -608,8 +608,6 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
             const SizedBox(height: 12),
             Text('৳ ${formatPrice(data['price'])}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFFF6B00))),
             const SizedBox(height: 16),
-
-            // Quick Info (Official/Unofficial, RAM/ROM, Release, Network)
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -630,7 +628,6 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
                   _quickInfoChip(Icons.signal_cellular_alt, data['network'].toString(), Colors.deepPurple),
               ],
             ),
-
             const SizedBox(height: 20),
             const Text('Specifications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
