@@ -2,10 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+// ---- থিম নোটিফায়ার ----
+final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.light);
+
+Future<void> loadTheme() async {
+  final prefs = await SharedPreferences.getInstance();
+  final isDark = prefs.getBool('isDark') ?? false;
+  appThemeMode.value = isDark ? ThemeMode.dark : ThemeMode.light;
+}
+
+Future<void> toggleTheme(bool isDark) async {
+  appThemeMode.value = isDark ? ThemeMode.dark : ThemeMode.light;
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setBool('isDark', isDark);
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
+  await loadTheme();
   runApp(const PhoneDekboApp());
 }
 
@@ -25,15 +42,38 @@ class PhoneDekboApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Phone Dekbo',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        primaryColor: const Color(0xFFFF6B00),
-        scaffoldBackgroundColor: const Color(0xFFF7F7F7),
-        useMaterial3: true,
-      ),
-      home: const AuthWrapper(),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: appThemeMode,
+      builder: (context, mode, _) {
+        return MaterialApp(
+          title: 'Phone Dekbo',
+          debugShowCheckedModeBanner: false,
+          themeMode: mode,
+          theme: ThemeData(
+            primaryColor: const Color(0xFFFF6B00),
+            scaffoldBackgroundColor: const Color(0xFFF7F7F7),
+            useMaterial3: true,
+            brightness: Brightness.light,
+            cardColor: Colors.white,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFFFF6B00),
+              brightness: Brightness.light,
+            ),
+          ),
+          darkTheme: ThemeData(
+            primaryColor: const Color(0xFFFF6B00),
+            scaffoldBackgroundColor: const Color(0xFF121212),
+            useMaterial3: true,
+            brightness: Brightness.dark,
+            cardColor: const Color(0xFF1E1E1E),
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFFFF6B00),
+              brightness: Brightness.dark,
+            ),
+          ),
+          home: const AuthWrapper(),
+        );
+      },
     );
   }
 }
@@ -122,6 +162,9 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = Theme.of(context).cardColor;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -131,6 +174,14 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
+          // থিম টগল
+          IconButton(
+            icon: Icon(
+              isDark ? Icons.light_mode : Icons.dark_mode,
+              color: isDark ? Colors.amber : Colors.black87,
+            ),
+            onPressed: () => toggleTheme(!isDark),
+          ),
           StreamBuilder<User?>(
             stream: FirebaseAuth.instance.authStateChanges(),
             builder: (context, snapshot) {
@@ -141,7 +192,7 @@ class _HomePageState extends State<HomePage> {
                 );
               }
               return IconButton(
-                icon: const Icon(Icons.admin_panel_settings, color: Colors.black),
+                icon: Icon(Icons.admin_panel_settings, color: isDark ? Colors.white : Colors.black),
                 onPressed: () {
                   Navigator.push(context, MaterialPageRoute(builder: (context) => const AdminLoginPage()));
                 },
@@ -177,11 +228,13 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 20),
             TextField(
+              style: TextStyle(color: isDark ? Colors.white : Colors.black87),
               decoration: InputDecoration(
                 hintText: 'Search phone or brand...',
-                prefixIcon: const Icon(Icons.search),
+                hintStyle: TextStyle(color: isDark ? Colors.grey : Colors.grey.shade600),
+                prefixIcon: Icon(Icons.search, color: isDark ? Colors.grey : Colors.black54),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: cardColor,
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
               ),
               onChanged: (value) => setState(() => _searchQuery = value.toLowerCase()),
@@ -192,38 +245,38 @@ class _HomePageState extends State<HomePage> {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
-                  _buildBrandChip('All'),
-                  _buildBrandChip('Xiaomi'),
-                  _buildBrandChip('Redmi'),
-                  _buildBrandChip('POCO'),
-                  _buildBrandChip('Samsung'),
-                  _buildBrandChip('Apple'),
-                  _buildBrandChip('iQOO'),
-                  _buildBrandChip('realme'),
-                  _buildBrandChip('OPPO'),
-                  _buildBrandChip('OnePlus'),
-                  _buildBrandChip('Google Pixel'),
-                  _buildBrandChip('Motorola'),
-                  _buildBrandChip('Vivo'),
-                  _buildBrandChip('Infinix'),
-                  _buildBrandChip('Tecno'),
-                  _buildBrandChip('itel'),
-                  _buildBrandChip('Huawei'),
-                  _buildBrandChip('Honor'),
-                  _buildBrandChip('Nothing'),
-                  _buildBrandChip('Nokia'),
-                  _buildBrandChip('ASUS'),
-                  _buildBrandChip('ZTE'),
-                  _buildBrandChip('Nubia'),
-                  _buildBrandChip('Lenovo'),
-                  _buildBrandChip('Meizu'),
-                  _buildBrandChip('Walton'),
-                  _buildBrandChip('Symphony'),
+                  _buildBrandChip('All', isDark),
+                  _buildBrandChip('Xiaomi', isDark),
+                  _buildBrandChip('Redmi', isDark),
+                  _buildBrandChip('POCO', isDark),
+                  _buildBrandChip('Samsung', isDark),
+                  _buildBrandChip('Apple', isDark),
+                  _buildBrandChip('iQOO', isDark),
+                  _buildBrandChip('realme', isDark),
+                  _buildBrandChip('OPPO', isDark),
+                  _buildBrandChip('OnePlus', isDark),
+                  _buildBrandChip('Google Pixel', isDark),
+                  _buildBrandChip('Motorola', isDark),
+                  _buildBrandChip('Vivo', isDark),
+                  _buildBrandChip('Infinix', isDark),
+                  _buildBrandChip('Tecno', isDark),
+                  _buildBrandChip('itel', isDark),
+                  _buildBrandChip('Huawei', isDark),
+                  _buildBrandChip('Honor', isDark),
+                  _buildBrandChip('Nothing', isDark),
+                  _buildBrandChip('Nokia', isDark),
+                  _buildBrandChip('ASUS', isDark),
+                  _buildBrandChip('ZTE', isDark),
+                  _buildBrandChip('Nubia', isDark),
+                  _buildBrandChip('Lenovo', isDark),
+                  _buildBrandChip('Meizu', isDark),
+                  _buildBrandChip('Walton', isDark),
+                  _buildBrandChip('Symphony', isDark),
                 ],
               ),
             ),
             const SizedBox(height: 20),
-            const Text('Popular phones', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text('Popular phones', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
             const SizedBox(height: 10),
             StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance.collection('mobiles').snapshots(),
@@ -251,7 +304,7 @@ class _HomePageState extends State<HomePage> {
                   itemCount: mobiles.length,
                   itemBuilder: (context, index) {
                     final data = mobiles[index].data() as Map<String, dynamic>;
-                    return _buildPhoneCard(context, data);
+                    return _buildPhoneCard(context, data, isDark);
                   },
                 );
               },
@@ -262,7 +315,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildBrandChip(String brand) {
+  Widget _buildBrandChip(String brand, bool isDark) {
     bool isSelected = _selectedBrand == brand;
     return Padding(
       padding: const EdgeInsets.only(right: 8.0),
@@ -271,16 +324,16 @@ class _HomePageState extends State<HomePage> {
         selected: isSelected,
         onSelected: (selected) => setState(() => _selectedBrand = brand),
         selectedColor: const Color(0xFFFFE0B2),
-        backgroundColor: Colors.white,
+        backgroundColor: isDark ? const Color(0xFF2A2A2A) : Colors.white,
         labelStyle: TextStyle(
-          color: isSelected ? const Color(0xFFFF6B00) : Colors.black87,
+          color: isSelected ? const Color(0xFFFF6B00) : (isDark ? Colors.white : Colors.black87),
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
       ),
     );
   }
 
-  Widget _buildPhoneCard(BuildContext context, Map<String, dynamic> data) {
+  Widget _buildPhoneCard(BuildContext context, Map<String, dynamic> data, bool isDark) {
     String? firstImage;
     if (data['imageUrls'] != null && (data['imageUrls'] as List).isNotEmpty) {
       firstImage = (data['imageUrls'] as List).first.toString();
@@ -288,11 +341,12 @@ class _HomePageState extends State<HomePage> {
       firstImage = data['imageUrl'].toString();
     }
     final hasImage = firstImage != null && firstImage.isNotEmpty;
+    final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-      color: Colors.white,
+      color: cardColor,
       child: InkWell(
         borderRadius: BorderRadius.circular(15),
         onTap: () => Navigator.push(
@@ -311,20 +365,20 @@ class _HomePageState extends State<HomePage> {
                         width: 80,
                         height: 100,
                         fit: BoxFit.cover,
-                        errorBuilder: (c, e, s) => _placeholderIcon(),
+                        errorBuilder: (c, e, s) => _placeholderIcon(isDark),
                       )
-                    : _placeholderIcon(),
+                    : _placeholderIcon(isDark),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(data['name'] ?? 'Unknown Phone', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(data['name'] ?? 'Unknown Phone', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
                     const SizedBox(height: 4),
-                    Text(data['brand'] ?? 'Unknown Brand', style: const TextStyle(color: Colors.grey)),
+                    Text(data['brand'] ?? 'Unknown Brand', style: TextStyle(color: Colors.grey)),
                     const SizedBox(height: 8),
-                    Text('${data['chipset'] ?? ''} • ${data['ram'] ?? ''} GB RAM', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    Text('${data['chipset'] ?? ''} • ${data['ram'] ?? ''} GB RAM', style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.black54)),
                     const SizedBox(height: 8),
                     Text('৳ ${formatPrice(data['price'])}', style: const TextStyle(color: Color(0xFFFF6B00), fontWeight: FontWeight.bold, fontSize: 16)),
                   ],
@@ -338,11 +392,14 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _placeholderIcon() {
+  Widget _placeholderIcon(bool isDark) {
     return Container(
       width: 80,
       height: 100,
-      decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(10)),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF3E0),
+        borderRadius: BorderRadius.circular(10),
+      ),
       child: const Icon(Icons.phone_android, size: 40, color: Color(0xFFFF6B00)),
     );
   }
@@ -362,6 +419,9 @@ class _ComparePageState extends State<ComparePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Compare phones', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24)),
@@ -397,35 +457,38 @@ class _ComparePageState extends State<ComparePage> {
               children: [
                 Row(
                   children: [
-                    Expanded(child: _buildPhoneSelector('Phone 1', phones, _selectedPhone1!, (value) => setState(() => _selectedPhone1 = value))),
+                    Expanded(child: _buildPhoneSelector('Phone 1', phones, _selectedPhone1!, (value) => setState(() => _selectedPhone1 = value), isDark)),
                     const SizedBox(width: 10),
-                    Expanded(child: _buildPhoneSelector('Phone 2', phones, _selectedPhone2!, (value) => setState(() => _selectedPhone2 = value))),
+                    Expanded(child: _buildPhoneSelector('Phone 2', phones, _selectedPhone2!, (value) => setState(() => _selectedPhone2 = value), isDark)),
                   ],
                 ),
                 const SizedBox(height: 20),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(20)),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF3A2A1A) : const Color(0xFFFFF3E0),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
                   child: Column(
                     children: [
                       const Icon(Icons.emoji_events, size: 40, color: Color(0xFFFF6B00)),
                       const SizedBox(height: 10),
-                      const Text('Higher overall score', style: TextStyle(fontWeight: FontWeight.bold)),
+                      Text('Higher overall score', style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
                       Text(winner['name'] ?? '', style: const TextStyle(color: Color(0xFFFF6B00), fontSize: 18, fontWeight: FontWeight.bold)),
                       Text('Score: $winnerScore/100', style: const TextStyle(color: Colors.grey)),
                     ],
                   ),
                 ),
                 const SizedBox(height: 20),
-                _buildSpecRow(Icons.business, 'Brand', phone1['brand'] ?? '-', phone2['brand'] ?? '-'),
-                _buildSpecRow(Icons.attach_money, 'Price', '৳ ${formatPrice(phone1['price'])}', '৳ ${formatPrice(phone2['price'])}'),
-                _buildSpecRow(Icons.memory, 'Chipset', phone1['chipset'] ?? '-', phone2['chipset'] ?? '-'),
-                _buildSpecRow(Icons.smartphone, 'Display', phone1['display'] ?? '-', phone2['display'] ?? '-'),
-                _buildSpecRow(Icons.camera_alt, 'Camera', phone1['camera'] ?? '-', phone2['camera'] ?? '-'),
-                _buildSpecRow(Icons.battery_full, 'Battery', phone1['battery'] ?? '-', phone2['battery'] ?? '-'),
-                _buildSpecRow(Icons.sd_storage, 'RAM', '${phone1['ram'] ?? '-'} GB', '${phone2['ram'] ?? '-'} GB'),
-                ..._buildDynamicSpecRows(phone1, phone2),
+                _buildSpecRow(Icons.business, 'Brand', phone1['brand'] ?? '-', phone2['brand'] ?? '-', cardColor, isDark),
+                _buildSpecRow(Icons.attach_money, 'Price', '৳ ${formatPrice(phone1['price'])}', '৳ ${formatPrice(phone2['price'])}', cardColor, isDark),
+                _buildSpecRow(Icons.memory, 'Chipset', phone1['chipset'] ?? '-', phone2['chipset'] ?? '-', cardColor, isDark),
+                _buildSpecRow(Icons.smartphone, 'Display', phone1['display'] ?? '-', phone2['display'] ?? '-', cardColor, isDark),
+                _buildSpecRow(Icons.camera_alt, 'Camera', phone1['camera'] ?? '-', phone2['camera'] ?? '-', cardColor, isDark),
+                _buildSpecRow(Icons.battery_full, 'Battery', phone1['battery'] ?? '-', phone2['battery'] ?? '-', cardColor, isDark),
+                _buildSpecRow(Icons.sd_storage, 'RAM', '${phone1['ram'] ?? '-'} GB', '${phone2['ram'] ?? '-'} GB', cardColor, isDark),
+                ..._buildDynamicSpecRows(phone1, phone2, cardColor, isDark),
               ],
             ),
           );
@@ -434,7 +497,7 @@ class _ComparePageState extends State<ComparePage> {
     );
   }
 
-  List<Widget> _buildDynamicSpecRows(Map<String, dynamic> phone1, Map<String, dynamic> phone2) {
+  List<Widget> _buildDynamicSpecRows(Map<String, dynamic> phone1, Map<String, dynamic> phone2, Color cardColor, bool isDark) {
     final specs1 = phone1['specs'] as Map<String, dynamic>? ?? {};
     final specs2 = phone2['specs'] as Map<String, dynamic>? ?? {};
     final allKeys = <String>{...specs1.keys, ...specs2.keys}.toList()..sort();
@@ -442,11 +505,11 @@ class _ComparePageState extends State<ComparePage> {
     return allKeys.map((key) {
       final v1 = (specs1[key] ?? '-').toString();
       final v2 = (specs2[key] ?? '-').toString();
-      return _buildSpecRow(Icons.info_outline, key, v1, v2);
+      return _buildSpecRow(Icons.info_outline, key, v1, v2, cardColor, isDark);
     }).toList();
   }
 
-  Widget _buildPhoneSelector(String label, List<Map<String, dynamic>> phones, String selectedValue, Function(String) onChanged) {
+  Widget _buildPhoneSelector(String label, List<Map<String, dynamic>> phones, String selectedValue, Function(String) onChanged, bool isDark) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -454,11 +517,17 @@ class _ComparePageState extends State<ComparePage> {
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade300)),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: isDark ? Colors.grey.shade800 : Colors.grey.shade300),
+          ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: selectedValue,
               isExpanded: true,
+              dropdownColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+              style: TextStyle(color: isDark ? Colors.white : Colors.black87),
               items: phones.map((phone) => DropdownMenuItem<String>(value: phone['name'], child: Text(phone['name'] ?? ''))).toList(),
               onChanged: (value) { if (value != null) onChanged(value); },
             ),
@@ -468,14 +537,14 @@ class _ComparePageState extends State<ComparePage> {
     );
   }
 
-  Widget _buildSpecRow(IconData icon, String title, String value1, String value2) {
+  Widget _buildSpecRow(IconData icon, String title, String value1, String value2, Color cardColor, bool isDark) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: cardColor, borderRadius: BorderRadius.circular(12)),
       child: Row(
         children: [
-          Expanded(child: Text(value1, style: const TextStyle(fontWeight: FontWeight.bold))),
+          Expanded(child: Text(value1, style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black))),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -484,7 +553,7 @@ class _ComparePageState extends State<ComparePage> {
               Text(title, style: const TextStyle(color: Colors.grey, fontSize: 12)),
             ],
           ),
-          Expanded(child: Text(value2, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold))),
+          Expanded(child: Text(value2, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black))),
         ],
       ),
     );
@@ -522,6 +591,8 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
   Widget build(BuildContext context) {
     final data = widget.data;
     final images = _getImages();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
 
     final Map<String, String> allSpecs = {};
 
@@ -598,11 +669,14 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
                 : Container(
                     height: 200,
                     width: 200,
-                    decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(20)),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF3E0),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
                     child: const Icon(Icons.phone_android, size: 100, color: Color(0xFFFF6B00)),
                   ),
             const SizedBox(height: 20),
-            Text(data['name'] ?? '', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+            Text(data['name'] ?? '', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
             const SizedBox(height: 4),
             Text(data['brand'] ?? '', style: const TextStyle(fontSize: 16, color: Colors.grey)),
             const SizedBox(height: 12),
@@ -629,13 +703,13 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
               ],
             ),
             const SizedBox(height: 20),
-            const Text('Specifications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text('Specifications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
             const SizedBox(height: 10),
             if (allSpecs.isEmpty)
               const Text('কোনো স্পেসিফিকেশন নেই।', style: TextStyle(color: Colors.grey))
             else
               ...allSpecs.entries.map((entry) {
-                return _specItem(Icons.info_outline, entry.key, entry.value);
+                return _specItem(Icons.info_outline, entry.key, entry.value, cardColor, isDark);
               }).toList(),
           ],
         ),
@@ -662,11 +736,11 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
     );
   }
 
-  Widget _specItem(IconData icon, String title, String value) {
+  Widget _specItem(IconData icon, String title, String value, Color cardColor, bool isDark) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: cardColor, borderRadius: BorderRadius.circular(12)),
       child: Row(
         children: [
           Icon(icon, color: const Color(0xFFFF6B00)),
@@ -674,7 +748,7 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
           Text(title, style: const TextStyle(color: Colors.grey, fontSize: 14)),
           const Spacer(),
           Expanded(
-            child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            child: Text(value, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: isDark ? Colors.white : Colors.black)),
           ),
         ],
       ),
