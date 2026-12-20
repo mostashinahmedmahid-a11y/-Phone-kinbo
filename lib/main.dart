@@ -414,12 +414,26 @@ class _ComparePageState extends State<ComparePage> {
                 _buildSpecRow(Icons.battery_full, 'Battery', phone1['battery'] ?? '-', phone2['battery'] ?? '-'),
                 _buildSpecRow(Icons.sd_storage, 'RAM', '${phone1['ram'] ?? '-'} GB', '${phone2['ram'] ?? '-'} GB'),
                 _buildSpecRow(Icons.attach_money, 'Price', '৳ ${(phone1['price'] ?? 0).toInt()}', '৳ ${(phone2['price'] ?? 0).toInt()}'),
+                ..._buildDynamicSpecRows(phone1, phone2),
               ],
             ),
           );
         },
       ),
     );
+  }
+
+  // ডাইনামিক specs তুলনা
+  List<Widget> _buildDynamicSpecRows(Map<String, dynamic> phone1, Map<String, dynamic> phone2) {
+    final specs1 = phone1['specs'] as Map<String, dynamic>? ?? {};
+    final specs2 = phone2['specs'] as Map<String, dynamic>? ?? {};
+    final allKeys = <String>{...specs1.keys, ...specs2.keys}.toList()..sort();
+
+    return allKeys.map((key) {
+      final v1 = (specs1[key] ?? '-').toString();
+      final v2 = (specs2[key] ?? '-').toString();
+      return _buildSpecRow(Icons.info_outline, key, v1, v2);
+    }).toList();
   }
 
   Widget _buildPhoneSelector(String label, List<Map<String, dynamic>> phones, String selectedValue, Function(String) onChanged) {
@@ -467,7 +481,7 @@ class _ComparePageState extends State<ComparePage> {
   }
 }
 
-// ---------------- ফুল স্পেসিফিকেশন পেজ (ছবির স্লাইডারসহ) ----------------
+// ---------------- ফুল স্পেসিফিকেশন পেজ (ডাইনামিক specs সহ) ----------------
 class PhoneDetailPage extends StatefulWidget {
   final Map<String, dynamic> data;
   const PhoneDetailPage({super.key, required this.data});
@@ -498,6 +512,28 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
   Widget build(BuildContext context) {
     final data = widget.data;
     final images = _getImages();
+
+    // পুরনো ফিল্ড + নতুন specs ম্যাপ মিলিয়ে সব স্পেসিফিকেশন
+    final Map<String, String> allSpecs = {};
+
+    void addIfValid(String key, dynamic value) {
+      if (value != null && value.toString().trim().isNotEmpty) {
+        allSpecs[key] = value.toString();
+      }
+    }
+
+    addIfValid('Chipset', data['chipset']);
+    addIfValid('RAM', data['ram'] != null ? '${data['ram']} GB' : null);
+    addIfValid('Display', data['display']);
+    addIfValid('Camera', data['camera']);
+    addIfValid('Battery', data['battery']);
+    addIfValid('Score', data['score'] != null ? '${data['score']}/100' : null);
+
+    if (data['specs'] != null && data['specs'] is Map) {
+      (data['specs'] as Map).forEach((key, value) {
+        addIfValid(key.toString(), value);
+      });
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -565,12 +601,12 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
             const SizedBox(height: 20),
             const Text('Specifications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
-            _specItem(Icons.memory, 'Chipset', data['chipset'] ?? '-'),
-            _specItem(Icons.smartphone, 'Display', data['display'] ?? '-'),
-            _specItem(Icons.camera_alt, 'Camera', data['camera'] ?? '-'),
-            _specItem(Icons.battery_full, 'Battery', data['battery'] ?? '-'),
-            _specItem(Icons.sd_storage, 'RAM', '${data['ram'] ?? '-'} GB'),
-            _specItem(Icons.star, 'Score', '${data['score'] ?? '-'}/100'),
+            if (allSpecs.isEmpty)
+              const Text('কোনো স্পেসিফিকেশন নেই।', style: TextStyle(color: Colors.grey))
+            else
+              ...allSpecs.entries.map((entry) {
+                return _specItem(Icons.info_outline, entry.key, entry.value);
+              }).toList(),
           ],
         ),
       ),
@@ -646,7 +682,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- মোবাইল অ্যাডমিন প্যানেল ----------------
+// ---------------- মোবাইল অ্যাডমিন প্যানেল (ডাইনামিক specs সহ) ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
@@ -711,67 +747,180 @@ class MobileAdminPage extends StatelessWidget {
     }
     final imageUrlsController = TextEditingController(text: initialImageUrls);
 
+    // ডাইনামিক specs ম্যাপ
+    Map<String, String> specsMap = {};
+    if (data['specs'] != null && data['specs'] is Map) {
+      (data['specs'] as Map).forEach((k, v) {
+        specsMap[k.toString()] = v.toString();
+      });
+    }
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(docId == null ? 'Add Mobile' : 'Edit Mobile'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Mobile Name')),
-              TextField(controller: brandController, decoration: const InputDecoration(labelText: 'Brand (e.g. Xiaomi)')),
-              TextField(controller: priceController, decoration: const InputDecoration(labelText: 'Price'), keyboardType: TextInputType.number),
-              TextField(controller: chipsetController, decoration: const InputDecoration(labelText: 'Chipset')),
-              TextField(controller: ramController, decoration: const InputDecoration(labelText: 'RAM (GB)')),
-              TextField(controller: displayController, decoration: const InputDecoration(labelText: 'Display')),
-              TextField(controller: cameraController, decoration: const InputDecoration(labelText: 'Camera')),
-              TextField(controller: batteryController, decoration: const InputDecoration(labelText: 'Battery')),
-              TextField(controller: scoreController, decoration: const InputDecoration(labelText: 'Score (0-100)'), keyboardType: TextInputType.number),
-              TextField(
-                controller: imageUrlsController,
-                decoration: const InputDecoration(
-                  labelText: 'Image URLs (comma separated)',
-                  hintText: 'link1, link2, link3',
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setState) {
+          void addSpecField() {
+            final keyCtrl = TextEditingController();
+            final valCtrl = TextEditingController();
+            showDialog(
+              context: context,
+              builder: (c) => AlertDialog(
+                title: const Text('Add Specification'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(controller: keyCtrl, decoration: const InputDecoration(labelText: 'Field Name (e.g. Refresh Rate)')),
+                    TextField(controller: valCtrl, decoration: const InputDecoration(labelText: 'Value (e.g. 144Hz)')),
+                  ],
                 ),
-                maxLines: 3,
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+                  ElevatedButton(
+                    onPressed: () {
+                      if (keyCtrl.text.trim().isNotEmpty && valCtrl.text.trim().isNotEmpty) {
+                        setState(() {
+                          specsMap[keyCtrl.text.trim()] = valCtrl.text.trim();
+                        });
+                      }
+                      Navigator.pop(c);
+                    },
+                    child: const Text('Add'),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          return AlertDialog(
+            title: Text(docId == null ? 'Add Mobile' : 'Edit Mobile'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Mobile Name')),
+                  TextField(controller: brandController, decoration: const InputDecoration(labelText: 'Brand (e.g. Xiaomi)')),
+                  TextField(controller: priceController, decoration: const InputDecoration(labelText: 'Price'), keyboardType: TextInputType.number),
+                  TextField(controller: chipsetController, decoration: const InputDecoration(labelText: 'Chipset')),
+                  TextField(controller: ramController, decoration: const InputDecoration(labelText: 'RAM (GB)')),
+                  TextField(controller: displayController, decoration: const InputDecoration(labelText: 'Display')),
+                  TextField(controller: cameraController, decoration: const InputDecoration(labelText: 'Camera')),
+                  TextField(controller: batteryController, decoration: const InputDecoration(labelText: 'Battery')),
+                  TextField(controller: scoreController, decoration: const InputDecoration(labelText: 'Score (0-100)'), keyboardType: TextInputType.number),
+                  TextField(
+                    controller: imageUrlsController,
+                    decoration: const InputDecoration(
+                      labelText: 'Image URLs (comma separated)',
+                      hintText: 'link1, link2, link3',
+                    ),
+                    maxLines: 3,
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Extra Specifications:', style: TextStyle(fontWeight: FontWeight.bold)),
+                      TextButton.icon(
+                        onPressed: addSpecField,
+                        icon: const Icon(Icons.add, size: 18, color: Color(0xFFFF6B00)),
+                        label: const Text('Add', style: TextStyle(color: Color(0xFFFF6B00))),
+                      ),
+                    ],
+                  ),
+                  ...specsMap.entries.map((entry) {
+                    return ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(entry.key),
+                      subtitle: Text(entry.value),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.edit, size: 20, color: Colors.blue),
+                            onPressed: () {
+                              final editKeyCtrl = TextEditingController(text: entry.key);
+                              final editValCtrl = TextEditingController(text: entry.value);
+                              showDialog(
+                                context: context,
+                                builder: (c) => AlertDialog(
+                                  title: const Text('Edit Specification'),
+                                  content: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      TextField(controller: editKeyCtrl, decoration: const InputDecoration(labelText: 'Field Name')),
+                                      TextField(controller: editValCtrl, decoration: const InputDecoration(labelText: 'Value')),
+                                    ],
+                                  ),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+                                    ElevatedButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          specsMap.remove(entry.key);
+                                          if (editKeyCtrl.text.trim().isNotEmpty && editValCtrl.text.trim().isNotEmpty) {
+                                            specsMap[editKeyCtrl.text.trim()] = editValCtrl.text.trim();
+                                          }
+                                        });
+                                        Navigator.pop(c);
+                                      },
+                                      child: const Text('Save'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete, size: 20, color: Colors.red),
+                            onPressed: () {
+                              setState(() {
+                                specsMap.remove(entry.key);
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: () async {
+                  final urls = imageUrlsController.text
+                      .split(',')
+                      .map((e) => e.trim())
+                      .where((e) => e.isNotEmpty)
+                      .toList();
+
+                  final newData = {
+                    'name': nameController.text,
+                    'brand': brandController.text,
+                    'price': double.tryParse(priceController.text) ?? 0,
+                    'chipset': chipsetController.text,
+                    'ram': ramController.text,
+                    'display': displayController.text,
+                    'camera': cameraController.text,
+                    'battery': batteryController.text,
+                    'score': int.tryParse(scoreController.text) ?? 0,
+                    'imageUrls': urls,
+                    'imageUrl': urls.isNotEmpty ? urls.first : '',
+                    'specs': specsMap,
+                  };
+                  if (docId == null) {
+                    await FirebaseFirestore.instance.collection('mobiles').add(newData);
+                  } else {
+                    await FirebaseFirestore.instance.collection('mobiles').doc(docId).update(newData);
+                  }
+                  Navigator.pop(dialogContext);
+                },
+                child: const Text('Save'),
               ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              final urls = imageUrlsController.text
-                  .split(',')
-                  .map((e) => e.trim())
-                  .where((e) => e.isNotEmpty)
-                  .toList();
-
-              final newData = {
-                'name': nameController.text,
-                'brand': brandController.text,
-                'price': double.tryParse(priceController.text) ?? 0,
-                'chipset': chipsetController.text,
-                'ram': ramController.text,
-                'display': displayController.text,
-                'camera': cameraController.text,
-                'battery': batteryController.text,
-                'score': int.tryParse(scoreController.text) ?? 0,
-                'imageUrls': urls,
-                'imageUrl': urls.isNotEmpty ? urls.first : '',
-              };
-              if (docId == null) {
-                await FirebaseFirestore.instance.collection('mobiles').add(newData);
-              } else {
-                await FirebaseFirestore.instance.collection('mobiles').doc(docId).update(newData);
-              }
-              Navigator.pop(context);
-            },
-            child: const Text('Save'),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
