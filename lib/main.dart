@@ -174,7 +174,6 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
-          // থিম টগল
           IconButton(
             icon: Icon(
               isDark ? Icons.light_mode : Icons.dark_mode,
@@ -357,17 +356,23 @@ class _HomePageState extends State<HomePage> {
           padding: const EdgeInsets.all(12.0),
           child: Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: hasImage
-                    ? Image.network(
-                        firstImage!,
-                        width: 80,
-                        height: 100,
-                        fit: BoxFit.cover,
-                        errorBuilder: (c, e, s) => _placeholderIcon(isDark),
-                      )
-                    : _placeholderIcon(isDark),
+              Container(
+                width: 80,
+                height: 100,
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF8F0),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: hasImage
+                      ? Image.network(
+                          firstImage!,
+                          fit: BoxFit.contain,
+                          errorBuilder: (c, e, s) => _placeholderIcon(isDark),
+                        )
+                      : _placeholderIcon(isDark),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -376,7 +381,7 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     Text(data['name'] ?? 'Unknown Phone', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
                     const SizedBox(height: 4),
-                    Text(data['brand'] ?? 'Unknown Brand', style: TextStyle(color: Colors.grey)),
+                    Text(data['brand'] ?? 'Unknown Brand', style: const TextStyle(color: Colors.grey)),
                     const SizedBox(height: 8),
                     Text('${data['chipset'] ?? ''} • ${data['ram'] ?? ''} GB RAM', style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.black54)),
                     const SizedBox(height: 8),
@@ -635,12 +640,19 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
                           itemCount: images.length,
                           onPageChanged: (index) => setState(() => _currentImageIndex = index),
                           itemBuilder: (context, index) {
-                            return ClipRRect(
-                              borderRadius: BorderRadius.circular(20),
-                              child: Image.network(
-                                images[index],
-                                fit: BoxFit.contain,
-                                errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 120, color: Color(0xFFFF6B00)),
+                            return Container(
+                              decoration: BoxDecoration(
+                                color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF8F0),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              padding: const EdgeInsets.all(8),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: Image.network(
+                                  images[index],
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 120, color: Color(0xFFFF6B00)),
+                                ),
                               ),
                             );
                           },
