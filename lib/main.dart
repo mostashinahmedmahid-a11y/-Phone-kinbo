@@ -9,7 +9,7 @@ void main() async {
   runApp(const PhoneDekboApp());
 }
 
-// দাম ফরম্যাট করার ফাংশন (126000 -> 126,000)
+// দাম ফরম্যাট: 126000 -> 126,000
 String formatPrice(dynamic price) {
   if (price == null) return '0';
   final num value = (price as num).toInt();
@@ -491,7 +491,7 @@ class _ComparePageState extends State<ComparePage> {
   }
 }
 
-// ---------------- ফুল স্পেসিফিকেশন পেজ ----------------
+// ---------------- ফুল স্পেসিফিকেশন পেজ (Quick Info সহ) ----------------
 class PhoneDetailPage extends StatefulWidget {
   final Map<String, dynamic> data;
   const PhoneDetailPage({super.key, required this.data});
@@ -607,6 +607,30 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
             Text(data['brand'] ?? '', style: const TextStyle(fontSize: 16, color: Colors.grey)),
             const SizedBox(height: 12),
             Text('৳ ${formatPrice(data['price'])}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFFF6B00))),
+            const SizedBox(height: 16),
+
+            // Quick Info (Official/Unofficial, RAM/ROM, Release, Network)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (data['status'] != null && data['status'].toString().isNotEmpty)
+                  _quickInfoChip(
+                    Icons.verified,
+                    data['status'].toString(),
+                    data['status'].toString().toLowerCase() == 'official' ? Colors.green : Colors.orange,
+                  ),
+                if (data['storage'] != null && data['storage'].toString().isNotEmpty)
+                  _quickInfoChip(Icons.sd_storage, 'ROM: ${data['storage']}', const Color(0xFFFF6B00)),
+                if (data['ram'] != null && data['ram'].toString().isNotEmpty)
+                  _quickInfoChip(Icons.memory, 'RAM: ${data['ram']} GB', const Color(0xFFFF6B00)),
+                if (data['release'] != null && data['release'].toString().isNotEmpty)
+                  _quickInfoChip(Icons.calendar_today, data['release'].toString(), Colors.blueGrey),
+                if (data['network'] != null && data['network'].toString().isNotEmpty)
+                  _quickInfoChip(Icons.signal_cellular_alt, data['network'].toString(), Colors.deepPurple),
+              ],
+            ),
+
             const SizedBox(height: 20),
             const Text('Specifications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
@@ -618,6 +642,25 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
               }).toList(),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _quickInfoChip(IconData icon, String label, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withOpacity(0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 6),
+          Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: color)),
+        ],
       ),
     );
   }
@@ -747,6 +790,10 @@ class MobileAdminPage extends StatelessWidget {
     final cameraController = TextEditingController(text: data['camera']);
     final batteryController = TextEditingController(text: data['battery']);
     final scoreController = TextEditingController(text: data['score']?.toString());
+    final statusController = TextEditingController(text: data['status'] ?? '');
+    final storageController = TextEditingController(text: data['storage'] ?? '');
+    final releaseController = TextEditingController(text: data['release'] ?? '');
+    final networkController = TextEditingController(text: data['network'] ?? '');
 
     String initialImageUrls = '';
     if (data['imageUrls'] != null && (data['imageUrls'] as List).isNotEmpty) {
@@ -818,6 +865,10 @@ class MobileAdminPage extends StatelessWidget {
                   TextField(controller: cameraController, decoration: const InputDecoration(labelText: 'Camera')),
                   TextField(controller: batteryController, decoration: const InputDecoration(labelText: 'Battery')),
                   TextField(controller: scoreController, decoration: const InputDecoration(labelText: 'Score (0-100)'), keyboardType: TextInputType.number),
+                  TextField(controller: statusController, decoration: const InputDecoration(labelText: 'Status (Official/Unofficial)')),
+                  TextField(controller: storageController, decoration: const InputDecoration(labelText: 'Storage / ROM (e.g. 256GB / 512GB)')),
+                  TextField(controller: releaseController, decoration: const InputDecoration(labelText: 'Release Date (e.g. Dec 2026)')),
+                  TextField(controller: networkController, decoration: const InputDecoration(labelText: 'Network (e.g. 5G)')),
                   TextField(
                     controller: imageUrlsController,
                     decoration: const InputDecoration(
@@ -917,6 +968,10 @@ class MobileAdminPage extends StatelessWidget {
                     'camera': cameraController.text,
                     'battery': batteryController.text,
                     'score': int.tryParse(scoreController.text.replaceAll(',', '')) ?? 0,
+                    'status': statusController.text,
+                    'storage': storageController.text,
+                    'release': releaseController.text,
+                    'network': networkController.text,
                     'imageUrls': urls,
                     'imageUrl': urls.isNotEmpty ? urls.first : '',
                     'specs': specsMap,
