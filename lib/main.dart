@@ -159,6 +159,20 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   String _searchQuery = '';
   String _selectedBrand = 'All';
+  String _selectedBudget = 'All';
+
+  final List<Map<String, dynamic>> _budgets = [
+    {'label': '5k-15k', 'min': 5000, 'max': 15000},
+    {'label': '15k-25k', 'min': 15000, 'max': 25000},
+    {'label': '25k-35k', 'min': 25000, 'max': 35000},
+    {'label': '35k-45k', 'min': 35000, 'max': 45000},
+    {'label': '45k-55k', 'min': 45000, 'max': 55000},
+    {'label': '55k-65k', 'min': 55000, 'max': 65000},
+    {'label': '65k-75k', 'min': 65000, 'max': 75000},
+    {'label': '75k-85k', 'min': 75000, 'max': 85000},
+    {'label': '85k-100k', 'min': 85000, 'max': 100000},
+    {'label': '100k+', 'min': 100000, 'max': 999999999},
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -205,27 +219,7 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFFA726), Color(0xFFFF6B00)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Find your next phone', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-                  SizedBox(height: 8),
-                  Text('Search, explore and compare smartphones.', style: TextStyle(color: Colors.white70, fontSize: 14)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
+            // সার্চ বার
             TextField(
               style: TextStyle(color: isDark ? Colors.white : Colors.black87),
               decoration: InputDecoration(
@@ -239,6 +233,90 @@ class _HomePageState extends State<HomePage> {
               onChanged: (value) => setState(() => _searchQuery = value.toLowerCase()),
             ),
             const SizedBox(height: 20),
+
+            // বাজেট সেগমেন্ট
+            SizedBox(
+              height: 70,
+              child: Row(
+                children: [
+                  Container(
+                    height: 66,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFFF6B00), width: 1.5),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.account_balance_wallet, size: 18, color: Color(0xFFFF6B00)),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Budget',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: isDark ? Colors.white : Colors.black87,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _budgets.length,
+                      itemBuilder: (context, index) {
+                        final b = _budgets[index];
+                        final label = b['label'] as String;
+                        final isSelected = _selectedBudget == label;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _selectedBudget = isSelected ? 'All' : label;
+                              });
+                            },
+                            child: Container(
+                              height: 66,
+                              width: 95,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? const Color(0xFFFF6B00)
+                                    : (isDark ? const Color(0xFF2A2A2A) : Colors.white),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isSelected ? const Color(0xFFFF6B00) : (isDark ? Colors.grey.shade800 : Colors.grey.shade300),
+                                  width: 1.2,
+                                ),
+                              ),
+                              child: Text(
+                                label,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : (isDark ? Colors.white70 : Colors.black87),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // ব্র্যান্ড চিপ
             SizedBox(
               height: 40,
               child: ListView(
@@ -275,6 +353,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             const SizedBox(height: 20),
+
             Text('Popular phones', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
             const SizedBox(height: 10),
             StreamBuilder<QuerySnapshot>(
@@ -294,7 +373,17 @@ class _HomePageState extends State<HomePage> {
                   final brand = (data['brand'] ?? '').toString().toLowerCase();
                   bool matchesSearch = name.contains(_searchQuery) || brand.contains(_searchQuery);
                   bool matchesBrand = _selectedBrand == 'All' || brand == _selectedBrand.toLowerCase();
-                  return matchesSearch && matchesBrand;
+
+                  bool matchesBudget = true;
+                  if (_selectedBudget != 'All') {
+                    final budget = _budgets.firstWhere((b) => b['label'] == _selectedBudget, orElse: () => {});
+                    if (budget.isNotEmpty) {
+                      final price = (data['price'] ?? 0) as num;
+                      matchesBudget = price >= budget['min'] && price <= budget['max'];
+                    }
+                  }
+
+                  return matchesSearch && matchesBrand && matchesBudget;
                 }).toList();
 
                 return ListView.builder(
@@ -505,12 +594,29 @@ class _ComparePageState extends State<ComparePage> {
   List<Widget> _buildDynamicSpecRows(Map<String, dynamic> phone1, Map<String, dynamic> phone2, Color cardColor, bool isDark) {
     final specs1 = phone1['specs'] as Map<String, dynamic>? ?? {};
     final specs2 = phone2['specs'] as Map<String, dynamic>? ?? {};
-    final allKeys = <String>{...specs1.keys, ...specs2.keys}.toList()..sort();
 
-    return allKeys.map((key) {
-      final v1 = (specs1[key] ?? '-').toString();
-      final v2 = (specs2[key] ?? '-').toString();
-      return _buildSpecRow(Icons.info_outline, key, v1, v2, cardColor, isDark);
+    final Map<String, String> keyDisplayMap = {};
+    final Map<String, String> lowerToKey1 = {};
+    final Map<String, String> lowerToKey2 = {};
+
+    specs1.forEach((k, v) {
+      final lower = k.toString().toLowerCase().trim();
+      keyDisplayMap[lower] = k.toString();
+      lowerToKey1[lower] = v.toString();
+    });
+    specs2.forEach((k, v) {
+      final lower = k.toString().toLowerCase().trim();
+      keyDisplayMap.putIfAbsent(lower, () => k.toString());
+      lowerToKey2[lower] = v.toString();
+    });
+
+    final allLowerKeys = keyDisplayMap.keys.toList()..sort();
+
+    return allLowerKeys.map((lowerKey) {
+      final title = keyDisplayMap[lowerKey]!;
+      final v1 = lowerToKey1[lowerKey] ?? '-';
+      final v2 = lowerToKey2[lowerKey] ?? '-';
+      return _buildSpecRow(Icons.info_outline, title, v1, v2, cardColor, isDark);
     }).toList();
   }
 
