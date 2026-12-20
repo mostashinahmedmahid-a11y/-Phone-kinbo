@@ -270,7 +270,6 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildPhoneCard(BuildContext context, Map<String, dynamic> data) {
-    // প্রথমে imageUrls[0] দেখাবে, না থাকলে imageUrl
     String? firstImage;
     if (data['imageUrls'] != null && (data['imageUrls'] as List).isNotEmpty) {
       firstImage = (data['imageUrls'] as List).first.toString();
@@ -511,7 +510,6 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ছবির স্লাইডার
             images.isNotEmpty
                 ? Column(
                     children: [
@@ -532,7 +530,6 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
                           },
                         ),
                       ),
-                      // ডট ইন্ডিকেটর
                       if (images.length > 1)
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
@@ -649,7 +646,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- মোবাইল অ্যাডমিন প্যানেল (Multiple Image URLs) ----------------
+// ---------------- মোবাইল অ্যাডমিন প্যানেল ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
@@ -706,7 +703,6 @@ class MobileAdminPage extends StatelessWidget {
     final batteryController = TextEditingController(text: data['battery']);
     final scoreController = TextEditingController(text: data['score']?.toString());
 
-    // imageUrls অ্যারে থেকে কমা দিয়ে জোড়া করে দেখাবে
     String initialImageUrls = '';
     if (data['imageUrls'] != null && (data['imageUrls'] as List).isNotEmpty) {
       initialImageUrls = (data['imageUrls'] as List).join(', ');
@@ -747,7 +743,6 @@ class MobileAdminPage extends StatelessWidget {
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              // কমা দিয়ে ভেঙে লিস্ট তৈরি
               final urls = imageUrlsController.text
                   .split(',')
                   .map((e) => e.trim())
@@ -875,3 +870,37 @@ class ShopAdminPage extends StatelessWidget {
   void _showShopDialog(BuildContext context, String? docId, Map<String, dynamic> data) {
     final shopController = TextEditingController(text: data['shopName']);
     final addressController = TextEditingController(text: data['address']);
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(docId == null ? 'Add Shop' : 'Edit Shop'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: shopController, decoration: const InputDecoration(labelText: 'Shop Name')),
+            TextField(controller: addressController, decoration: const InputDecoration(labelText: 'Address')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final newData = {
+                'shopName': shopController.text,
+                'address': addressController.text,
+              };
+              if (docId == null) {
+                await FirebaseFirestore.instance.collection('shops').add(newData);
+              } else {
+                await FirebaseFirestore.instance.collection('shops').doc(docId).update(newData);
+              }
+              Navigator.pop(context);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+}
