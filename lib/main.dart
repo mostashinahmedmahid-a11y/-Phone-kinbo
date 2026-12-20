@@ -423,7 +423,6 @@ class _ComparePageState extends State<ComparePage> {
     );
   }
 
-  // ডাইনামিক specs তুলনা
   List<Widget> _buildDynamicSpecRows(Map<String, dynamic> phone1, Map<String, dynamic> phone2) {
     final specs1 = phone1['specs'] as Map<String, dynamic>? ?? {};
     final specs2 = phone2['specs'] as Map<String, dynamic>? ?? {};
@@ -481,7 +480,7 @@ class _ComparePageState extends State<ComparePage> {
   }
 }
 
-// ---------------- ফুল স্পেসিফিকেশন পেজ (ডাইনামিক specs সহ) ----------------
+// ---------------- ফুল স্পেসিফিকেশন পেজ ----------------
 class PhoneDetailPage extends StatefulWidget {
   final Map<String, dynamic> data;
   const PhoneDetailPage({super.key, required this.data});
@@ -513,7 +512,6 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
     final data = widget.data;
     final images = _getImages();
 
-    // পুরনো ফিল্ড + নতুন specs ম্যাপ মিলিয়ে সব স্পেসিফিকেশন
     final Map<String, String> allSpecs = {};
 
     void addIfValid(String key, dynamic value) {
@@ -682,7 +680,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- মোবাইল অ্যাডমিন প্যানেল (ডাইনামিক specs সহ) ----------------
+// ---------------- মোবাইল অ্যাডমিন প্যানেল (কমা-ফিক্সসহ) ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
@@ -747,7 +745,6 @@ class MobileAdminPage extends StatelessWidget {
     }
     final imageUrlsController = TextEditingController(text: initialImageUrls);
 
-    // ডাইনামিক specs ম্যাপ
     Map<String, String> specsMap = {};
     if (data['specs'] != null && data['specs'] is Map) {
       (data['specs'] as Map).forEach((k, v) {
@@ -799,7 +796,11 @@ class MobileAdminPage extends StatelessWidget {
                 children: [
                   TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Mobile Name')),
                   TextField(controller: brandController, decoration: const InputDecoration(labelText: 'Brand (e.g. Xiaomi)')),
-                  TextField(controller: priceController, decoration: const InputDecoration(labelText: 'Price'), keyboardType: TextInputType.number),
+                  TextField(
+                    controller: priceController,
+                    decoration: const InputDecoration(labelText: 'Price'),
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  ),
                   TextField(controller: chipsetController, decoration: const InputDecoration(labelText: 'Chipset')),
                   TextField(controller: ramController, decoration: const InputDecoration(labelText: 'RAM (GB)')),
                   TextField(controller: displayController, decoration: const InputDecoration(labelText: 'Display')),
@@ -898,13 +899,13 @@ class MobileAdminPage extends StatelessWidget {
                   final newData = {
                     'name': nameController.text,
                     'brand': brandController.text,
-                    'price': double.tryParse(priceController.text) ?? 0,
+                    'price': double.tryParse(priceController.text.replaceAll(',', '')) ?? 0,
                     'chipset': chipsetController.text,
                     'ram': ramController.text,
                     'display': displayController.text,
                     'camera': cameraController.text,
                     'battery': batteryController.text,
-                    'score': int.tryParse(scoreController.text) ?? 0,
+                    'score': int.tryParse(scoreController.text.replaceAll(',', '')) ?? 0,
                     'imageUrls': urls,
                     'imageUrl': urls.isNotEmpty ? urls.first : '',
                     'specs': specsMap,
