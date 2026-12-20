@@ -9,6 +9,17 @@ void main() async {
   runApp(const PhoneDekboApp());
 }
 
+// দাম ফরম্যাট করার ফাংশন (126000 -> 126,000)
+String formatPrice(dynamic price) {
+  if (price == null) return '0';
+  final num value = (price as num).toInt();
+  String s = value.toString();
+  if (s.length > 3) {
+    return '${s.substring(0, s.length - 3)},${s.substring(s.length - 3)}';
+  }
+  return s;
+}
+
 class PhoneDekboApp extends StatelessWidget {
   const PhoneDekboApp({super.key});
 
@@ -315,7 +326,7 @@ class _HomePageState extends State<HomePage> {
                     const SizedBox(height: 8),
                     Text('${data['chipset'] ?? ''} • ${data['ram'] ?? ''} GB RAM', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                     const SizedBox(height: 8),
-                    Text('৳ ${(data['price'] ?? 0).toInt()}', style: const TextStyle(color: Color(0xFFFF6B00), fontWeight: FontWeight.bold, fontSize: 16)),
+                    Text('৳ ${formatPrice(data['price'])}', style: const TextStyle(color: Color(0xFFFF6B00), fontWeight: FontWeight.bold, fontSize: 16)),
                   ],
                 ),
               ),
@@ -413,7 +424,7 @@ class _ComparePageState extends State<ComparePage> {
                 _buildSpecRow(Icons.camera_alt, 'Camera', phone1['camera'] ?? '-', phone2['camera'] ?? '-'),
                 _buildSpecRow(Icons.battery_full, 'Battery', phone1['battery'] ?? '-', phone2['battery'] ?? '-'),
                 _buildSpecRow(Icons.sd_storage, 'RAM', '${phone1['ram'] ?? '-'} GB', '${phone2['ram'] ?? '-'} GB'),
-                _buildSpecRow(Icons.attach_money, 'Price', '৳ ${(phone1['price'] ?? 0).toInt()}', '৳ ${(phone2['price'] ?? 0).toInt()}'),
+                _buildSpecRow(Icons.attach_money, 'Price', '৳ ${formatPrice(phone1['price'])}', '৳ ${formatPrice(phone2['price'])}'),
                 ..._buildDynamicSpecRows(phone1, phone2),
               ],
             ),
@@ -595,7 +606,7 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
             const SizedBox(height: 4),
             Text(data['brand'] ?? '', style: const TextStyle(fontSize: 16, color: Colors.grey)),
             const SizedBox(height: 12),
-            Text('৳ ${(data['price'] ?? 0).toInt()}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFFF6B00))),
+            Text('৳ ${formatPrice(data['price'])}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFFF6B00))),
             const SizedBox(height: 20),
             const Text('Specifications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
@@ -680,7 +691,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- মোবাইল অ্যাডমিন প্যানেল (কমা-ফিক্সসহ) ----------------
+// ---------------- মোবাইল অ্যাডমিন প্যানেল ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
@@ -699,7 +710,7 @@ class MobileAdminPage extends StatelessWidget {
               final data = mobiles[index].data() as Map<String, dynamic>;
               return ListTile(
                 title: Text(data['name'] ?? 'No Name'),
-                subtitle: Text('৳ ${(data['price'] ?? 0).toInt()} | ${data['brand']}'),
+                subtitle: Text('৳ ${formatPrice(data['price'])} | ${data['brand']}'),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -729,7 +740,7 @@ class MobileAdminPage extends StatelessWidget {
   void _showMobileDialog(BuildContext context, String? docId, Map<String, dynamic> data) {
     final nameController = TextEditingController(text: data['name']);
     final brandController = TextEditingController(text: data['brand']);
-    final priceController = TextEditingController(text: data['price']?.toString());
+    final priceController = TextEditingController(text: formatPrice(data['price']));
     final chipsetController = TextEditingController(text: data['chipset']);
     final ramController = TextEditingController(text: data['ram']);
     final displayController = TextEditingController(text: data['display']);
