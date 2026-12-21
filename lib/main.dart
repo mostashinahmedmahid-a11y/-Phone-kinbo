@@ -219,7 +219,6 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // সার্চ বার
             TextField(
               style: TextStyle(color: isDark ? Colors.white : Colors.black87),
               decoration: InputDecoration(
@@ -234,7 +233,6 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 20),
 
-            // বাজেট সেগমেন্ট
             SizedBox(
               height: 70,
               child: Row(
@@ -316,7 +314,6 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 20),
 
-            // ব্র্যান্ড চিপ
             SizedBox(
               height: 40,
               child: ListView(
@@ -499,7 +496,7 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-// ---------------- কম্পেয়ার পেজ (ছবির স্লাইডারসহ, Score বাদ) ----------------
+// ---------------- কম্পেয়ার পেজ ----------------
 class ComparePage extends StatefulWidget {
   const ComparePage({super.key});
 
@@ -510,8 +507,6 @@ class ComparePage extends StatefulWidget {
 class _ComparePageState extends State<ComparePage> {
   String? _selectedPhone1;
   String? _selectedPhone2;
-  int _imgIndex1 = 0;
-  int _imgIndex2 = 0;
 
   List<String> _getImages(Map<String, dynamic> data) {
     List<String> images = [];
@@ -566,29 +561,19 @@ class _ComparePageState extends State<ComparePage> {
               children: [
                 Row(
                   children: [
-                    Expanded(child: _buildPhoneSelector('Phone 1', phones, _selectedPhone1!, (value) {
-                      setState(() {
-                        _selectedPhone1 = value;
-                        _imgIndex1 = 0;
-                      });
-                    }, isDark)),
+                    Expanded(child: _buildPhoneSelector('Phone 1', phones, _selectedPhone1!, (value) => setState(() => _selectedPhone1 = value), isDark)),
                     const SizedBox(width: 10),
-                    Expanded(child: _buildPhoneSelector('Phone 2', phones, _selectedPhone2!, (value) {
-                      setState(() {
-                        _selectedPhone2 = value;
-                        _imgIndex2 = 0;
-                      });
-                    }, isDark)),
+                    Expanded(child: _buildPhoneSelector('Phone 2', phones, _selectedPhone2!, (value) => setState(() => _selectedPhone2 = value), isDark)),
                   ],
                 ),
                 const SizedBox(height: 20),
 
-                // ছবির স্লাইডার
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: _buildImageSlider(images1, _imgIndex1, (index) => setState(() => _imgIndex1 = index), isDark)),
+                    Expanded(child: _buildImageSlider(images1, isDark)),
                     const SizedBox(width: 10),
-                    Expanded(child: _buildImageSlider(images2, _imgIndex2, (index) => setState(() => _imgIndex2 = index), isDark)),
+                    Expanded(child: _buildImageSlider(images2, isDark)),
                   ],
                 ),
                 const SizedBox(height: 20),
@@ -609,7 +594,7 @@ class _ComparePageState extends State<ComparePage> {
     );
   }
 
-  Widget _buildImageSlider(List<String> images, int currentIndex, Function(int) onChanged, bool isDark) {
+  Widget _buildImageSlider(List<String> images, bool isDark) {
     if (images.isEmpty) {
       return Container(
         height: 160,
@@ -625,11 +610,13 @@ class _ComparePageState extends State<ComparePage> {
       children: [
         SizedBox(
           height: 160,
-          child: PageView.builder(
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
             itemCount: images.length,
-            onPageChanged: onChanged,
             itemBuilder: (context, index) {
               return Container(
+                width: 130,
                 margin: const EdgeInsets.symmetric(horizontal: 4),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF8F0),
@@ -648,24 +635,11 @@ class _ComparePageState extends State<ComparePage> {
             },
           ),
         ),
-        if (images.length > 1)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(images.length, (i) {
-                return Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: currentIndex == i ? 14 : 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: currentIndex == i ? const Color(0xFFFF6B00) : Colors.grey.shade400,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                );
-              }),
-            ),
-          ),
+        const SizedBox(height: 6),
+        Text(
+          '${images.length} images • Swipe to see all',
+          style: const TextStyle(fontSize: 11, color: Colors.grey),
+        ),
       ],
     );
   }
@@ -750,7 +724,7 @@ class _ComparePageState extends State<ComparePage> {
   }
 }
 
-// ---------------- ফুল স্পেসিফিকেশন পেজ (Score বাদ) ----------------
+// ---------------- ফুল স্পেসিফিকেশন পেজ ----------------
 class PhoneDetailPage extends StatefulWidget {
   final Map<String, dynamic> data;
   const PhoneDetailPage({super.key, required this.data});
@@ -1001,7 +975,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- মোবাইল অ্যাডমিন প্যানেল (Score বাদ) ----------------
+// ---------------- মোবাইল অ্যাডমিন প্যানেল ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
