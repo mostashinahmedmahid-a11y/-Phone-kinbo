@@ -51,7 +51,7 @@ class PhoneDekboApp extends StatelessWidget {
           themeMode: mode,
           theme: ThemeData(
             primaryColor: const Color(0xFFFF6B00),
-            scaffoldBackgroundColor: const Color(0xFFF7F7F7),
+            scaffoldBackgroundColor: const Color(0xFFFAF6F2),
             useMaterial3: true,
             brightness: Brightness.light,
             cardColor: Colors.white,
@@ -123,9 +123,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFFF6B00),
+      backgroundColor: const Color(0xFFFF6B00),
       body: Center(
         child: ScaleTransition(
           scale: _scale,
@@ -250,6 +249,7 @@ class _MainScreenState extends State<MainScreen> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         type: BottomNavigationBarType.fixed,
+        backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF1E1E1E) : Colors.white,
         selectedItemColor: const Color(0xFFFF6B00),
         unselectedItemColor: Colors.grey,
         onTap: (index) => setState(() => _currentIndex = index),
@@ -291,13 +291,14 @@ class _HomePageState extends State<HomePage> {
     final cardColor = Theme.of(context).cardColor;
 
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFFAF6F2),
       appBar: AppBar(
+        backgroundColor: const Color(0xFFFF6B00),
+        elevation: 0,
         title: const Text(
           'Phone Dekbo',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 26, color: Color(0xFFFF6B00)),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24, color: Colors.white),
         ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
         actions: [
           AnimatedRotation(
             turns: isDark ? 1 : 0,
@@ -305,7 +306,7 @@ class _HomePageState extends State<HomePage> {
             child: IconButton(
               icon: Icon(
                 isDark ? Icons.light_mode : Icons.dark_mode,
-                color: isDark ? Colors.amber : Colors.black87,
+                color: Colors.white,
               ),
               onPressed: () => toggleTheme(!isDark),
             ),
@@ -315,12 +316,12 @@ class _HomePageState extends State<HomePage> {
             builder: (context, snapshot) {
               if (snapshot.hasData) {
                 return IconButton(
-                  icon: const Icon(Icons.logout, color: Colors.red),
+                  icon: const Icon(Icons.logout, color: Colors.white),
                   onPressed: () => FirebaseAuth.instance.signOut(),
                 );
               }
               return IconButton(
-                icon: Icon(Icons.admin_panel_settings, color: isDark ? Colors.white : Colors.black),
+                icon: const Icon(Icons.admin_panel_settings, color: Colors.white),
                 onPressed: () {
                   Navigator.push(context, MaterialPageRoute(builder: (context) => const AdminLoginPage()));
                 },
@@ -334,6 +335,7 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // সার্চ বার
             TextField(
               style: TextStyle(color: isDark ? Colors.white : Colors.black87),
               decoration: InputDecoration(
@@ -341,105 +343,82 @@ class _HomePageState extends State<HomePage> {
                 hintStyle: TextStyle(color: isDark ? Colors.grey : Colors.grey.shade600),
                 prefixIcon: Icon(Icons.search, color: isDark ? Colors.grey : Colors.black54),
                 filled: true,
-                fillColor: cardColor,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+                fillColor: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF3E8),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
+                contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
               ),
               onChanged: (value) => setState(() => _searchQuery = value.toLowerCase()),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
+            // বাজেট সেগমেন্ট
             SizedBox(
-              height: 70,
-              child: Row(
-                children: [
-                  Container(
-                    height: 66,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFFF6B00), width: 1.5),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.account_balance_wallet, size: 18, color: Color(0xFFFF6B00)),
-                        const SizedBox(width: 6),
-                        Text(
+              height: 44,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _budgets.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8.0),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFF6B00),
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        child: const Text(
                           'Budget',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 13,
-                            color: isDark ? Colors.white : Colors.black87,
+                            color: Colors.white,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _budgets.length,
-                      itemBuilder: (context, index) {
-                        final b = _budgets[index];
-                        final label = b['label'] as String;
-                        final isSelected = _selectedBudget == label;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                _selectedBudget = isSelected ? 'All' : label;
-                              });
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              curve: Curves.easeInOut,
-                              height: 66,
-                              width: isSelected ? 100 : 95,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? const Color(0xFFFF6B00)
-                                    : (isDark ? const Color(0xFF2A2A2A) : Colors.white),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: isSelected ? const Color(0xFFFF6B00) : (isDark ? Colors.grey.shade800 : Colors.grey.shade300),
-                                  width: 1.2,
-                                ),
-                                boxShadow: isSelected
-                                    ? [
-                                        BoxShadow(
-                                          color: const Color(0xFFFF6B00).withOpacity(0.4),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 4),
-                                        )
-                                      ]
-                                    : [],
-                              ),
-                              child: Text(
-                                label,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  color: isSelected
-                                      ? Colors.white
-                                      : (isDark ? Colors.white70 : Colors.black87),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
+                      ),
+                    );
+                  }
+                  final b = _budgets[index - 1];
+                  final label = b['label'] as String;
+                  final isSelected = _selectedBudget == label;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _selectedBudget = isSelected ? 'All' : label;
+                        });
                       },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? const Color(0xFFFF6B00)
+                              : (isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFE8D6)),
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: isSelected
+                                ? Colors.white
+                                : (isDark ? Colors.white70 : Colors.black87),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  );
+                },
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
 
+            // ব্র্যান্ড চিপ
             SizedBox(
               height: 40,
               child: ListView(
@@ -477,8 +456,31 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 20),
 
-            Text('Popular phones', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
-            const SizedBox(height: 10),
+            // Popular phones header
+            Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF6B00),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Popular phones',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : Colors.black,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Grid List
             StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance.collection('mobiles').snapshots(),
               builder: (context, snapshot) {
@@ -509,27 +511,29 @@ class _HomePageState extends State<HomePage> {
                   return matchesSearch && matchesBrand && matchesBudget;
                 }).toList();
 
-                return AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
-                  child: ListView.builder(
-                    key: ValueKey('$_selectedBrand-$_selectedBudget-$_searchQuery'),
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: mobiles.length,
-                    itemBuilder: (context, index) {
-                      final data = mobiles[index].data() as Map<String, dynamic>;
-                      return _AnimatedPhoneCard(
-                        key: ValueKey('card_${data['name']}_$index'),
-                        data: data,
-                        isDark: isDark,
-                        index: index,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => PhoneDetailPage(data: data)),
-                        ),
-                      );
-                    },
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: 0.72,
                   ),
+                  itemCount: mobiles.length,
+                  itemBuilder: (context, index) {
+                    final data = mobiles[index].data() as Map<String, dynamic>;
+                    return _AnimatedPhoneGridCard(
+                      key: ValueKey('card_${data['name']}_$index'),
+                      data: data,
+                      isDark: isDark,
+                      index: index,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => PhoneDetailPage(data: data)),
+                      ),
+                    );
+                  },
                 );
               },
             ),
@@ -547,21 +551,18 @@ class _HomePageState extends State<HomePage> {
         onTap: () => setState(() => _selectedBrand = brand),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: isSelected
-                ? const Color(0xFFFFE0B2)
-                : (isDark ? const Color(0xFF2A2A2A) : Colors.white),
+                ? const Color(0xFFFF6B00)
+                : (isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFE8D6)),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isSelected ? const Color(0xFFFF6B00) : (isDark ? Colors.grey.shade700 : Colors.grey.shade300),
-            ),
           ),
           child: Text(
             brand,
             style: TextStyle(
-              color: isSelected ? const Color(0xFFFF6B00) : (isDark ? Colors.white : Colors.black87),
+              color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
               fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               fontSize: 13,
             ),
@@ -572,14 +573,14 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-// ---------------- Animated Phone Card (Staggered) ----------------
-class _AnimatedPhoneCard extends StatefulWidget {
+// ---------------- Animated Grid Card ----------------
+class _AnimatedPhoneGridCard extends StatefulWidget {
   final Map<String, dynamic> data;
   final bool isDark;
   final int index;
   final VoidCallback onTap;
 
-  const _AnimatedPhoneCard({
+  const _AnimatedPhoneGridCard({
     super.key,
     required this.data,
     required this.isDark,
@@ -588,10 +589,10 @@ class _AnimatedPhoneCard extends StatefulWidget {
   });
 
   @override
-  State<_AnimatedPhoneCard> createState() => _AnimatedPhoneCardState();
+  State<_AnimatedPhoneGridCard> createState() => _AnimatedPhoneGridCardState();
 }
 
-class _AnimatedPhoneCardState extends State<_AnimatedPhoneCard> with SingleTickerProviderStateMixin {
+class _AnimatedPhoneGridCardState extends State<_AnimatedPhoneGridCard> with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _opacity;
   late Animation<Offset> _slide;
@@ -639,71 +640,96 @@ class _AnimatedPhoneCardState extends State<_AnimatedPhoneCard> with SingleTicke
       child: FadeTransition(
         opacity: _opacity,
         child: Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          margin: EdgeInsets.zero,
+          elevation: 2,
+          shadowColor: const Color(0xFFFF6B00).withOpacity(0.15),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           color: cardColor,
           child: InkWell(
-            borderRadius: BorderRadius.circular(15),
+            borderRadius: BorderRadius.circular(16),
             onTap: widget.onTap,
             child: Padding(
-              padding: const EdgeInsets.all(12.0),
-              child: Row(
+              padding: const EdgeInsets.all(10.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Hero(
-                    tag: 'phone_image_${data['name']}',
-                    child: Container(
-                      width: 80,
-                      height: 100,
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF8F0),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: hasImage
-                            ? Image.network(
-                                firstImage!,
-                                fit: BoxFit.contain,
-                                errorBuilder: (c, e, s) => _placeholderIcon(isDark),
-                              )
-                            : _placeholderIcon(isDark),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(data['name'] ?? 'Unknown Phone', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
-                        const SizedBox(height: 4),
-                        Text(data['brand'] ?? 'Unknown Brand', style: const TextStyle(color: Colors.grey)),
-                        const SizedBox(height: 8),
-                        Text('${data['chipset'] ?? ''} • ${data['ram'] ?? ''} GB RAM', style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.black54)),
-                        const SizedBox(height: 8),
-                        Text('৳ ${formatPrice(data['price'])}', style: const TextStyle(color: Color(0xFFFF6B00), fontWeight: FontWeight.bold, fontSize: 16)),
-                      ],
+                    child: Hero(
+                      tag: 'phone_image_${data['name']}',
+                      child: Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF8F0),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: hasImage
+                              ? Image.network(
+                                  firstImage!,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 50, color: Color(0xFFFF6B00)),
+                                )
+                              : const Icon(Icons.phone_android, size: 50, color: Color(0xFFFF6B00)),
+                        ),
+                      ),
                     ),
                   ),
-                  const Icon(Icons.compare_arrows, color: Color(0xFFFF6B00)),
+                  const SizedBox(height: 8),
+                  Text(
+                    data['name'] ?? 'Unknown Phone',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : Colors.black,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    data['brand'] ?? 'Unknown Brand',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${data['chipset'] ?? ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: isDark ? Colors.grey.shade400 : Colors.black54),
+                  ),
+                  Text(
+                    '${data['ram'] ?? ''} GB RAM',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: isDark ? Colors.grey.shade400 : Colors.black54),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFF6B00),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '৳ ${formatPrice(data['price'])}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _placeholderIcon(bool isDark) {
-    return Container(
-      width: 80,
-      height: 100,
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF3E0),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: const Icon(Icons.phone_android, size: 40, color: Color(0xFFFF6B00)),
     );
   }
 }
@@ -741,10 +767,11 @@ class _ComparePageState extends State<ComparePage> {
     final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
 
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFFAF6F2),
       appBar: AppBar(
-        title: const Text('Compare phones', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24)),
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFFFF6B00),
         elevation: 0,
+        title: const Text('Compare phones', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Colors.white)),
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance.collection('mobiles').snapshots(),
@@ -936,7 +963,7 @@ class _ComparePageState extends State<ComparePage> {
   }
 }
 
-// ---------------- Detail Page (Hero সহ) ----------------
+// ---------------- Detail Page ----------------
 class PhoneDetailPage extends StatefulWidget {
   final Map<String, dynamic> data;
   const PhoneDetailPage({super.key, required this.data});
@@ -991,10 +1018,11 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
     }
 
     return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFFAF6F2),
       appBar: AppBar(
-        title: Text(data['name'] ?? 'Phone Details'),
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFFFF6B00),
         elevation: 0,
+        title: Text(data['name'] ?? 'Phone Details', style: const TextStyle(color: Colors.white)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -1451,7 +1479,7 @@ class MobileAdminPage extends StatelessWidget {
   }
 }
 
-// ---------------- Shops Page (User) ----------------
+// ---------------- Shops Page ----------------
 class ShopsPage extends StatelessWidget {
   const ShopsPage({super.key});
 
@@ -1459,9 +1487,9 @@ class ShopsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Shops', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFFFF6B00),
         elevation: 0,
+        title: const Text('Shops', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance.collection('shops').snapshots(),
