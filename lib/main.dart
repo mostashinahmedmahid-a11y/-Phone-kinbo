@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:math';
 
 // ---- থিম নোটিফায়ার ----
 final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.light);
@@ -17,6 +18,58 @@ Future<void> toggleTheme(bool isDark) async {
   appThemeMode.value = isDark ? ThemeMode.dark : ThemeMode.light;
   final prefs = await SharedPreferences.getInstance();
   await prefs.setBool('isDark', isDark);
+}
+
+// ---- ডিভাইস আইডি (ম্যাক্স ২ ডিভাইস অ্যাডমিন) ----
+Future<String> getDeviceId() async {
+  final prefs = await SharedPreferences.getInstance();
+  String? id = prefs.getString('device_id');
+  if (id == null) {
+    final rand = Random();
+    id = List.generate(16, (_) => rand.nextInt(10)).join();
+    await prefs.setString('device_id', id);
+  }
+  return id;
+}
+
+Future<bool> canLoginOnThisDevice() async {
+  try {
+    final deviceId = await getDeviceId();
+    final docRef = FirebaseFirestore.instance.collection('config').doc('admin_devices');
+    final snap = await docRef.get();
+    List<String> devices = [];
+    if (snap.exists && snap.data() != null && snap.data()!['devices'] != null) {
+      devices = List<String>.from((snap.data()!['devices'] as List).map((e) => e.toString()));
+    }
+    // এই ডিভাইস আগে থেকেই আছে → অনুমতি
+    if (devices.contains(deviceId)) {
+      return true;
+    }
+    // ২টি ডিভাইস ইতিমধ্যে আছে → ব্লক
+    if (devices.length >= 2) {
+      return false;
+    }
+    // যোগ করা যায়
+    devices.add(deviceId);
+    await docRef.set({'devices': devices}, SetOptions(merge: true));
+    return true;
+  } catch (e) {
+    // নেটওয়ার্ক সমস্যা হলে অনুমতি দিন (অ্যাপ ব্লক না করতে)
+    return true;
+  }
+}
+
+Future<void> removeThisDeviceFromAdmin() async {
+  try {
+    final deviceId = await getDeviceId();
+    final docRef = FirebaseFirestore.instance.collection('config').doc('admin_devices');
+    final snap = await docRef.get();
+    if (snap.exists && snap.data() != null && snap.data()!['devices'] != null) {
+      List<String> devices = List<String>.from((snap.data()!['devices'] as List).map((e) => e.toString()));
+      devices.remove(deviceId);
+      await docRef.set({'devices': devices}, SetOptions(merge: true));
+    }
+  } catch (_) {}
 }
 
 void main() async {
@@ -37,7 +90,57 @@ String formatPrice(dynamic price) {
   return s;
 }
 
-// ফিল্ড অনুযায়ী আলাদা আইকন (গ্লোবাল ফাংশন)
+// ---- আইকন ম্যাপ ----
+final Map<String, IconData> availableIcons = {
+  'info_outline': Icons.info_outline,
+  'memory': Icons.memory,
+  'sd_storage': Icons.sd_storage,
+  'smartphone': Icons.smartphone,
+  'camera_alt': Icons.camera_alt,
+  'battery_full': Icons.battery_full,
+  'system_update_alt': Icons.system_update_alt,
+  'fingerprint': Icons.fingerprint,
+  'android': Icons.android,
+  'bolt': Icons.bolt,
+  'volume_up': Icons.volume_up,
+  'sim_card': Icons.sim_card,
+  'sd_card': Icons.sd_card,
+  'storage': Icons.storage,
+  'signal_cellular_alt': Icons.signal_cellular_alt,
+  'scale': Icons.scale,
+  'shield': Icons.shield,
+  'refresh': Icons.refresh,
+  'high_quality': Icons.high_quality,
+  'nfc': Icons.nfc,
+  'water_drop': Icons.water_drop,
+  'wifi': Icons.wifi,
+  'bluetooth': Icons.bluetooth,
+  'gps_fixed': Icons.gps_fixed,
+  'usb': Icons.usb,
+  'speaker': Icons.speaker,
+  'headphones': Icons.headphones,
+  'mic': Icons.mic,
+  'screen_rotation': Icons.screen_rotation,
+  'brightness_high': Icons.brightness_high,
+  'color_lens': Icons.color_lens,
+  'build': Icons.build,
+  'verified': Icons.verified,
+  'star': Icons.star,
+  'local_offer': Icons.local_offer,
+  'access_time': Icons.access_time,
+  'calendar_today': Icons.calendar_today,
+  'language': Icons.language,
+  'security': Icons.security,
+  'lock': Icons.lock,
+};
+
+IconData _getIconByName(String? iconName, String fallbackTitle) {
+  if (iconName != null && availableIcons.containsKey(iconName)) {
+    return availableIcons[iconName]!;
+  }
+  return _getIconForSpec(fallbackTitle);
+}
+
 IconData _getIconForSpec(String title) {
   final t = title.toLowerCase();
   if (t.contains('chipset')) return Icons.memory;
@@ -118,10 +221,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 800),
-    );
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 800));
     _scale = Tween<double>(begin: 0.6, end: 1.0).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
     );
@@ -131,10 +231,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     _controller.forward();
     Future.delayed(const Duration(milliseconds: 1200), () {
       if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const AuthWrapper()),
-        );
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const AuthWrapper()));
       }
     });
   }
@@ -164,25 +261,15 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.2),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
+                      BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, offset: const Offset(0, 8)),
                     ],
                   ),
                   child: const Icon(Icons.phone_android, size: 60, color: Color(0xFFFF6B00)),
                 ),
                 const SizedBox(height: 20),
-                const Text(
-                  'Phone Dekbo',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
-                ),
+                const Text('Phone Dekbo', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white)),
                 const SizedBox(height: 8),
-                Text(
-                  'Find your next phone',
-                  style: TextStyle(fontSize: 14, color: Colors.white.withOpacity(0.8)),
-                ),
+                Text('Find your next phone', style: TextStyle(fontSize: 14, color: Colors.white.withOpacity(0.8))),
               ],
             ),
           ),
@@ -192,12 +279,52 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   }
 }
 
-// ---------------- Auth Wrapper ----------------
-class AuthWrapper extends StatelessWidget {
+// ---------------- Auth Wrapper (ডিভাইস চেকসহ) ----------------
+class AuthWrapper extends StatefulWidget {
   const AuthWrapper({super.key});
 
   @override
+  State<AuthWrapper> createState() => _AuthWrapperState();
+}
+
+class _AuthWrapperState extends State<AuthWrapper> {
+  bool _loading = true;
+  bool _allowed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      final ok = await canLoginOnThisDevice();
+      if (!ok) {
+        await FirebaseAuth.instance.signOut();
+        if (mounted) {
+          setState(() {
+            _allowed = false;
+            _loading = false;
+          });
+        }
+        return;
+      }
+    }
+    if (mounted) {
+      setState(() {
+        _allowed = true;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
@@ -257,18 +384,12 @@ class _MainScreenState extends State<MainScreen> {
           return FadeTransition(
             opacity: animation,
             child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.05, 0),
-                end: Offset.zero,
-              ).animate(animation),
+              position: Tween<Offset>(begin: const Offset(0.05, 0), end: Offset.zero).animate(animation),
               child: child,
             ),
           );
         },
-        child: KeyedSubtree(
-          key: ValueKey(_currentIndex),
-          child: pages[_currentIndex],
-        ),
+        child: KeyedSubtree(key: ValueKey(_currentIndex), child: pages[_currentIndex]),
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
@@ -318,19 +439,13 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         backgroundColor: const Color(0xFFFF6B00),
         elevation: 0,
-        title: const Text(
-          'Phone Dekbo',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24, color: Colors.white),
-        ),
+        title: const Text('Phone Dekbo', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24, color: Colors.white)),
         actions: [
           AnimatedRotation(
             turns: isDark ? 1 : 0,
             duration: const Duration(milliseconds: 400),
             child: IconButton(
-              icon: Icon(
-                isDark ? Icons.light_mode : Icons.dark_mode,
-                color: Colors.white,
-              ),
+              icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode, color: Colors.white),
               onPressed: () => toggleTheme(!isDark),
             ),
           ),
@@ -340,7 +455,10 @@ class _HomePageState extends State<HomePage> {
               if (snapshot.hasData) {
                 return IconButton(
                   icon: const Icon(Icons.logout, color: Colors.white),
-                  onPressed: () => FirebaseAuth.instance.signOut(),
+                  onPressed: () async {
+                    await removeThisDeviceFromAdmin();
+                    await FirebaseAuth.instance.signOut();
+                  },
                 );
               }
               return IconButton(
@@ -385,18 +503,8 @@ class _HomePageState extends State<HomePage> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFF6B00),
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                        child: const Text(
-                          'Budget',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            color: Colors.white,
-                          ),
-                        ),
+                        decoration: BoxDecoration(color: const Color(0xFFFF6B00), borderRadius: BorderRadius.circular(22)),
+                        child: const Text('Budget', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.white)),
                       ),
                     );
                   }
@@ -406,19 +514,13 @@ class _HomePageState extends State<HomePage> {
                   return Padding(
                     padding: const EdgeInsets.only(right: 8.0),
                     child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedBudget = isSelected ? 'All' : label;
-                        });
-                      },
+                      onTap: () => setState(() => _selectedBudget = isSelected ? 'All' : label),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: isSelected
-                              ? const Color(0xFFFF6B00)
-                              : (isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFE8D6)),
+                          color: isSelected ? const Color(0xFFFF6B00) : (isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFE8D6)),
                           borderRadius: BorderRadius.circular(22),
                         ),
                         child: Text(
@@ -426,9 +528,7 @@ class _HomePageState extends State<HomePage> {
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 13,
-                            color: isSelected
-                                ? Colors.white
-                                : (isDark ? Colors.white70 : Colors.black87),
+                            color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
                           ),
                         ),
                       ),
@@ -481,20 +581,10 @@ class _HomePageState extends State<HomePage> {
                 Container(
                   width: 4,
                   height: 20,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFF6B00),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+                  decoration: BoxDecoration(color: const Color(0xFFFF6B00), borderRadius: BorderRadius.circular(2)),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'Popular phones',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : Colors.black,
-                  ),
-                ),
+                Text('Popular phones', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
               ],
             ),
             const SizedBox(height: 12),
@@ -572,9 +662,7 @@ class _HomePageState extends State<HomePage> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: isSelected
-                ? const Color(0xFFFF6B00)
-                : (isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFE8D6)),
+            color: isSelected ? const Color(0xFFFF6B00) : (isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFE8D6)),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
@@ -618,16 +706,9 @@ class _AnimatedPhoneGridCardState extends State<_AnimatedPhoneGridCard> with Sin
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
-    );
-    _opacity = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-    );
-    _slide = Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-    );
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
+    _opacity = Tween<double>(begin: 0, end: 1).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+    _slide = Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
     Future.delayed(Duration(milliseconds: widget.index * 80), () {
       if (mounted) _controller.forward();
     });
@@ -683,64 +764,26 @@ class _AnimatedPhoneGridCardState extends State<_AnimatedPhoneGridCard> with Sin
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
                           child: hasImage
-                              ? Image.network(
-                                  firstImage!,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 50, color: Color(0xFFFF6B00)),
-                                )
+                              ? Image.network(firstImage!, fit: BoxFit.contain, errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 50, color: Color(0xFFFF6B00)))
                               : const Icon(Icons.phone_android, size: 50, color: Color(0xFFFF6B00)),
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    data['name'] ?? 'Unknown Phone',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : Colors.black,
-                    ),
-                  ),
+                  Text(data['name'] ?? 'Unknown Phone', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
                   const SizedBox(height: 2),
-                  Text(
-                    data['brand'] ?? 'Unknown Brand',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
+                  Text(data['brand'] ?? 'Unknown Brand', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.grey)),
                   const SizedBox(height: 2),
-                  Text(
-                    '${data['chipset'] ?? ''}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: isDark ? Colors.grey.shade400 : Colors.black54),
-                  ),
-                  Text(
-                    '${data['ram'] ?? ''} GB RAM',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: isDark ? Colors.grey.shade400 : Colors.black54),
-                  ),
+                  Text('${data['chipset'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: isDark ? Colors.grey.shade400 : Colors.black54)),
+                  Text('${data['ram'] ?? ''} GB RAM', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: isDark ? Colors.grey.shade400 : Colors.black54)),
                   const SizedBox(height: 8),
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFF6B00),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '৳ ${formatPrice(data['price'])}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
+                    decoration: BoxDecoration(color: const Color(0xFFFF6B00), borderRadius: BorderRadius.circular(10)),
+                    child: Text('৳ ${formatPrice(data['price'])}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
                   ),
                 ],
               ),
@@ -768,9 +811,7 @@ class _ComparePageState extends State<ComparePage> {
     List<String> images = [];
     if (data['imageUrls'] != null) {
       for (var url in (data['imageUrls'] as List)) {
-        if (url != null && url.toString().isNotEmpty) {
-          images.add(url.toString());
-        }
+        if (url != null && url.toString().isNotEmpty) images.add(url.toString());
       }
     }
     if (images.isEmpty && data['imageUrl'] != null && data['imageUrl'].toString().isNotEmpty) {
@@ -794,12 +835,8 @@ class _ComparePageState extends State<ComparePage> {
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance.collection('mobiles').snapshots(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return const Center(child: Text('কোনো ফোন পাওয়া যায়নি।'));
-          }
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) return const Center(child: Text('কোনো ফোন পাওয়া যায়নি।'));
 
           final phones = snapshot.data!.docs.map((doc) => doc.data() as Map<String, dynamic>).toList();
 
@@ -824,7 +861,6 @@ class _ComparePageState extends State<ComparePage> {
                   ],
                 ),
                 const SizedBox(height: 20),
-
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -834,7 +870,6 @@ class _ComparePageState extends State<ComparePage> {
                   ],
                 ),
                 const SizedBox(height: 20),
-
                 _buildSpecRow(Icons.business, 'Brand', phone1['brand'] ?? '-', phone2['brand'] ?? '-', cardColor, isDark),
                 _buildSpecRow(Icons.attach_money, 'Price', '৳ ${formatPrice(phone1['price'])}', '৳ ${formatPrice(phone2['price'])}', cardColor, isDark),
                 _buildSpecRow(Icons.memory, 'Chipset', phone1['chipset'] ?? '-', phone2['chipset'] ?? '-', cardColor, isDark),
@@ -855,10 +890,7 @@ class _ComparePageState extends State<ComparePage> {
     if (images.isEmpty) {
       return Container(
         height: 160,
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF3E0),
-          borderRadius: BorderRadius.circular(16),
-        ),
+        decoration: BoxDecoration(color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(16)),
         child: const Icon(Icons.phone_android, size: 60, color: Color(0xFFFF6B00)),
       );
     }
@@ -875,28 +907,18 @@ class _ComparePageState extends State<ComparePage> {
               return Container(
                 width: 130,
                 margin: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF8F0),
-                  borderRadius: BorderRadius.circular(16),
-                ),
+                decoration: BoxDecoration(color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF8F0), borderRadius: BorderRadius.circular(16)),
                 padding: const EdgeInsets.all(6),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    images[index],
-                    fit: BoxFit.contain,
-                    errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 60, color: Color(0xFFFF6B00)),
-                  ),
+                  child: Image.network(images[index], fit: BoxFit.contain, errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 60, color: Color(0xFFFF6B00))),
                 ),
               );
             },
           ),
         ),
         const SizedBox(height: 6),
-        Text(
-          '${images.length} images • Swipe to see all',
-          style: const TextStyle(fontSize: 11, color: Colors.grey),
-        ),
+        Text('${images.length} images • Swipe to see all', style: const TextStyle(fontSize: 11, color: Colors.grey)),
       ],
     );
   }
@@ -906,18 +928,29 @@ class _ComparePageState extends State<ComparePage> {
     final specs2 = phone2['specs'] as Map<String, dynamic>? ?? {};
 
     final Map<String, String> keyDisplayMap = {};
+    final Map<String, String?> iconMap = {};
     final Map<String, String> lowerToKey1 = {};
     final Map<String, String> lowerToKey2 = {};
 
     specs1.forEach((k, v) {
       final lower = k.toString().toLowerCase().trim();
       keyDisplayMap[lower] = k.toString();
-      lowerToKey1[lower] = v.toString();
+      if (v is Map) {
+        lowerToKey1[lower] = (v['value'] ?? '').toString();
+        iconMap[lower] = v['icon']?.toString();
+      } else {
+        lowerToKey1[lower] = v.toString();
+      }
     });
     specs2.forEach((k, v) {
       final lower = k.toString().toLowerCase().trim();
       keyDisplayMap.putIfAbsent(lower, () => k.toString());
-      lowerToKey2[lower] = v.toString();
+      if (v is Map) {
+        lowerToKey2[lower] = (v['value'] ?? '').toString();
+        iconMap.putIfAbsent(lower, () => v['icon']?.toString());
+      } else {
+        lowerToKey2[lower] = v.toString();
+      }
     });
 
     final allLowerKeys = keyDisplayMap.keys.toList()..sort();
@@ -926,7 +959,8 @@ class _ComparePageState extends State<ComparePage> {
       final title = keyDisplayMap[lowerKey]!;
       final v1 = lowerToKey1[lowerKey] ?? '-';
       final v2 = lowerToKey2[lowerKey] ?? '-';
-      return _buildSpecRow(_getIconForSpec(title), title, v1, v2, cardColor, isDark);
+      final icon = _getIconByName(iconMap[lowerKey], title);
+      return _buildSpecRow(icon, title, v1, v2, cardColor, isDark);
     }).toList();
   }
 
@@ -997,9 +1031,7 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
     List<String> images = [];
     if (widget.data['imageUrls'] != null) {
       for (var url in (widget.data['imageUrls'] as List)) {
-        if (url != null && url.toString().isNotEmpty) {
-          images.add(url.toString());
-        }
+        if (url != null && url.toString().isNotEmpty) images.add(url.toString());
       }
     }
     if (images.isEmpty && widget.data['imageUrl'] != null && widget.data['imageUrl'].toString().isNotEmpty) {
@@ -1016,10 +1048,12 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
     final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
 
     final Map<String, String> allSpecs = {};
+    final Map<String, String?> allSpecIcons = {};
 
-    void addIfValid(String key, dynamic value) {
+    void addIfValid(String key, dynamic value, {String? icon}) {
       if (value != null && value.toString().trim().isNotEmpty) {
         allSpecs[key] = value.toString();
+        allSpecIcons[key] = icon;
       }
     }
 
@@ -1031,7 +1065,11 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
 
     if (data['specs'] != null && data['specs'] is Map) {
       (data['specs'] as Map).forEach((key, value) {
-        addIfValid(key.toString(), value);
+        if (value is Map) {
+          addIfValid(key.toString(), value['value'], icon: value['icon']?.toString());
+        } else {
+          addIfValid(key.toString(), value);
+        }
       });
     }
 
@@ -1057,25 +1095,15 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
                           onPageChanged: (index) => setState(() => _currentImageIndex = index),
                           itemBuilder: (context, index) {
                             final imageWidget = Container(
-                              decoration: BoxDecoration(
-                                color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF8F0),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
+                              decoration: BoxDecoration(color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF8F0), borderRadius: BorderRadius.circular(20)),
                               padding: const EdgeInsets.all(8),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(16),
-                                child: Image.network(
-                                  images[index],
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 120, color: Color(0xFFFF6B00)),
-                                ),
+                                child: Image.network(images[index], fit: BoxFit.contain, errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 120, color: Color(0xFFFF6B00))),
                               ),
                             );
                             if (index == 0) {
-                              return Hero(
-                                tag: 'phone_image_${data['name']}',
-                                child: imageWidget,
-                              );
+                              return Hero(tag: 'phone_image_${data['name']}', child: imageWidget);
                             }
                             return imageWidget;
                           },
@@ -1105,10 +1133,7 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
                 : Container(
                     height: 200,
                     width: 200,
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF3E0),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
+                    decoration: BoxDecoration(color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(20)),
                     child: const Icon(Icons.phone_android, size: 100, color: Color(0xFFFF6B00)),
                   ),
             const SizedBox(height: 20),
@@ -1123,11 +1148,7 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
               runSpacing: 8,
               children: [
                 if (data['status'] != null && data['status'].toString().isNotEmpty)
-                  _quickInfoChip(
-                    Icons.verified,
-                    data['status'].toString(),
-                    data['status'].toString().toLowerCase() == 'official' ? Colors.green : Colors.orange,
-                  ),
+                  _quickInfoChip(Icons.verified, data['status'].toString(), data['status'].toString().toLowerCase() == 'official' ? Colors.green : Colors.orange),
                 if (data['storage'] != null && data['storage'].toString().isNotEmpty)
                   _quickInfoChip(Icons.sd_storage, 'ROM: ${data['storage']}', const Color(0xFFFF6B00)),
                 if (data['ram'] != null && data['ram'].toString().isNotEmpty)
@@ -1145,7 +1166,8 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
               const Text('কোনো স্পেসিফিকেশন নেই।', style: TextStyle(color: Colors.grey))
             else
               ...allSpecs.entries.map((entry) {
-                return _specItem(_getIconForSpec(entry.key), entry.key, entry.value, cardColor, isDark);
+                final icon = _getIconByName(allSpecIcons[entry.key], entry.key);
+                return _specItem(icon, entry.key, entry.value, cardColor, isDark);
               }).toList(),
           ],
         ),
@@ -1192,7 +1214,7 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
   }
 }
 
-// ---------------- Admin Login ----------------
+// ---------------- Admin Login (ডিভাইস চেকসহ) ----------------
 class AdminLoginPage extends StatefulWidget {
   const AdminLoginPage({super.key});
 
@@ -1203,16 +1225,40 @@ class AdminLoginPage extends StatefulWidget {
 class _AdminLoginPageState extends State<AdminLoginPage> {
   final _emailController = TextEditingController();
   final _passController = TextEditingController();
+  bool _loading = false;
 
   void login() async {
+    setState(() => _loading = true);
     try {
+      final allowed = await canLoginOnThisDevice();
+      if (!allowed) {
+        setState(() => _loading = false);
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder: (c) => AlertDialog(
+              title: const Text('Device Limit Reached'),
+              content: const Text('এই অ্যাকাউন্ট ইতিমধ্যে ২টি ডিভাইসে লগইন করা আছে। নতুন ডিভাইসে লগইন করা যাবে না।'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK')),
+              ],
+            ),
+          );
+        }
+        return;
+      }
+
       await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: _emailController.text.trim(),
         password: _passController.text.trim(),
       );
       if (mounted) Navigator.pop(context);
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('লগইন ব্যর্থ: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('লগইন ব্যর্থ: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -1231,8 +1277,8 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
             const SizedBox(height: 20),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6B00), foregroundColor: Colors.white),
-              onPressed: login,
-              child: const Text('Login'),
+              onPressed: _loading ? null : login,
+              child: _loading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Text('Login'),
             ),
           ],
         ),
@@ -1241,7 +1287,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- Mobile Admin Page ----------------
+// ---------------- Mobile Admin Page (আইকন ড্রপডাউনসহ) ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
@@ -1309,10 +1355,20 @@ class MobileAdminPage extends StatelessWidget {
     }
     final imageUrlsController = TextEditingController(text: initialImageUrls);
 
-    Map<String, String> specsMap = {};
+    Map<String, Map<String, String>> specsMap = {};
     if (data['specs'] != null && data['specs'] is Map) {
       (data['specs'] as Map).forEach((k, v) {
-        specsMap[k.toString()] = v.toString();
+        if (v is Map) {
+          specsMap[k.toString()] = {
+            'value': (v['value'] ?? '').toString(),
+            'icon': (v['icon'] ?? 'info_outline').toString(),
+          };
+        } else {
+          specsMap[k.toString()] = {
+            'value': v.toString(),
+            'icon': 'info_outline',
+          };
+        }
       });
     }
 
@@ -1323,31 +1379,62 @@ class MobileAdminPage extends StatelessWidget {
           void addSpecField() {
             final keyCtrl = TextEditingController();
             final valCtrl = TextEditingController();
+            String selectedIcon = 'info_outline';
             showDialog(
               context: context,
-              builder: (c) => AlertDialog(
-                title: const Text('Add Specification'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(controller: keyCtrl, decoration: const InputDecoration(labelText: 'Field Name (e.g. Refresh Rate)')),
-                    TextField(controller: valCtrl, decoration: const InputDecoration(labelText: 'Value (e.g. 144Hz)')),
-                  ],
-                ),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-                  ElevatedButton(
-                    onPressed: () {
-                      if (keyCtrl.text.trim().isNotEmpty && valCtrl.text.trim().isNotEmpty) {
-                        setState(() {
-                          specsMap[keyCtrl.text.trim()] = valCtrl.text.trim();
-                        });
-                      }
-                      Navigator.pop(c);
-                    },
-                    child: const Text('Add'),
-                  ),
-                ],
+              builder: (c) => StatefulBuilder(
+                builder: (c, setS) {
+                  return AlertDialog(
+                    title: const Text('Add Specification'),
+                    content: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextField(controller: keyCtrl, decoration: const InputDecoration(labelText: 'Field Name (e.g. NFC)')),
+                          TextField(controller: valCtrl, decoration: const InputDecoration(labelText: 'Value (e.g. Yes)')),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<String>(
+                            value: selectedIcon,
+                            decoration: const InputDecoration(labelText: 'Icon'),
+                            isExpanded: true,
+                            items: availableIcons.keys.map((name) {
+                              return DropdownMenuItem<String>(
+                                value: name,
+                                child: Row(
+                                  children: [
+                                    Icon(availableIcons[name], size: 20, color: const Color(0xFFFF6B00)),
+                                    const SizedBox(width: 8),
+                                    Text(name),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (v) {
+                              if (v != null) setS(() => selectedIcon = v);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+                      ElevatedButton(
+                        onPressed: () {
+                          if (keyCtrl.text.trim().isNotEmpty && valCtrl.text.trim().isNotEmpty) {
+                            setState(() {
+                              specsMap[keyCtrl.text.trim()] = {
+                                'value': valCtrl.text.trim(),
+                                'icon': selectedIcon,
+                              };
+                            });
+                          }
+                          Navigator.pop(c);
+                        },
+                        child: const Text('Add'),
+                      ),
+                    ],
+                  );
+                },
               ),
             );
           }
@@ -1395,11 +1482,13 @@ class MobileAdminPage extends StatelessWidget {
                     ],
                   ),
                   ...specsMap.entries.map((entry) {
+                    final entryIcon = _getIconByName(entry.value['icon'], entry.key);
                     return ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
+                      leading: Icon(entryIcon, color: const Color(0xFFFF6B00), size: 20),
                       title: Text(entry.key),
-                      subtitle: Text(entry.value),
+                      subtitle: Text(entry.value['value'] ?? ''),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -1407,33 +1496,64 @@ class MobileAdminPage extends StatelessWidget {
                             icon: const Icon(Icons.edit, size: 20, color: Colors.blue),
                             onPressed: () {
                               final editKeyCtrl = TextEditingController(text: entry.key);
-                              final editValCtrl = TextEditingController(text: entry.value);
+                              final editValCtrl = TextEditingController(text: entry.value['value'] ?? '');
+                              String editIcon = entry.value['icon'] ?? 'info_outline';
                               showDialog(
                                 context: context,
-                                builder: (c) => AlertDialog(
-                                  title: const Text('Edit Specification'),
-                                  content: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      TextField(controller: editKeyCtrl, decoration: const InputDecoration(labelText: 'Field Name')),
-                                      TextField(controller: editValCtrl, decoration: const InputDecoration(labelText: 'Value')),
-                                    ],
-                                  ),
-                                  actions: [
-                                    TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-                                    ElevatedButton(
-                                      onPressed: () {
-                                        setState(() {
-                                          specsMap.remove(entry.key);
-                                          if (editKeyCtrl.text.trim().isNotEmpty && editValCtrl.text.trim().isNotEmpty) {
-                                            specsMap[editKeyCtrl.text.trim()] = editValCtrl.text.trim();
-                                          }
-                                        });
-                                        Navigator.pop(c);
-                                      },
-                                      child: const Text('Save'),
-                                    ),
-                                  ],
+                                builder: (c) => StatefulBuilder(
+                                  builder: (c, setS) {
+                                    return AlertDialog(
+                                      title: const Text('Edit Specification'),
+                                      content: SingleChildScrollView(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            TextField(controller: editKeyCtrl, decoration: const InputDecoration(labelText: 'Field Name')),
+                                            TextField(controller: editValCtrl, decoration: const InputDecoration(labelText: 'Value')),
+                                            const SizedBox(height: 12),
+                                            DropdownButtonFormField<String>(
+                                              value: editIcon,
+                                              decoration: const InputDecoration(labelText: 'Icon'),
+                                              isExpanded: true,
+                                              items: availableIcons.keys.map((name) {
+                                                return DropdownMenuItem<String>(
+                                                  value: name,
+                                                  child: Row(
+                                                    children: [
+                                                      Icon(availableIcons[name], size: 20, color: const Color(0xFFFF6B00)),
+                                                      const SizedBox(width: 8),
+                                                      Text(name),
+                                                    ],
+                                                  ),
+                                                );
+                                              }).toList(),
+                                              onChanged: (v) {
+                                                if (v != null) setS(() => editIcon = v);
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      actions: [
+                                        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+                                        ElevatedButton(
+                                          onPressed: () {
+                                            setState(() {
+                                              specsMap.remove(entry.key);
+                                              if (editKeyCtrl.text.trim().isNotEmpty && editValCtrl.text.trim().isNotEmpty) {
+                                                specsMap[editKeyCtrl.text.trim()] = {
+                                                  'value': editValCtrl.text.trim(),
+                                                  'icon': editIcon,
+                                                };
+                                              }
+                                            });
+                                            Navigator.pop(c);
+                                          },
+                                          child: const Text('Save'),
+                                        ),
+                                      ],
+                                    );
+                                  },
                                 ),
                               );
                             },
