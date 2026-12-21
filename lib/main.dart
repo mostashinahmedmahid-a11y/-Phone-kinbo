@@ -37,6 +37,30 @@ String formatPrice(dynamic price) {
   return s;
 }
 
+// ফিল্ড অনুযায়ী আলাদা আইকন (গ্লোবাল ফাংশন)
+IconData _getIconForSpec(String title) {
+  final t = title.toLowerCase();
+  if (t.contains('chipset')) return Icons.memory;
+  if (t.contains('ram')) return Icons.sd_storage;
+  if (t.contains('display') || t.contains('screen')) return Icons.smartphone;
+  if (t.contains('camera')) return Icons.camera_alt;
+  if (t.contains('battery')) return Icons.battery_full;
+  if (t.contains('update')) return Icons.system_update_alt;
+  if (t.contains('fingerprint')) return Icons.fingerprint;
+  if (t.contains('os') && !t.contains('update')) return Icons.android;
+  if (t.contains('charger') || t.contains('charging')) return Icons.bolt;
+  if (t.contains('speaker')) return Icons.volume_up;
+  if (t.contains('sim')) return Icons.sim_card;
+  if (t.contains('memory slot')) return Icons.sd_card;
+  if (t.contains('ufs') || t.contains('storage')) return Icons.storage;
+  if (t.contains('5g') || t.contains('network')) return Icons.signal_cellular_alt;
+  if (t.contains('weight')) return Icons.scale;
+  if (t.contains('protection')) return Icons.shield;
+  if (t.contains('refresh')) return Icons.refresh;
+  if (t.contains('resolution')) return Icons.high_quality;
+  return Icons.info_outline;
+}
+
 class PhoneDekboApp extends StatelessWidget {
   const PhoneDekboApp({super.key});
 
@@ -1127,30 +1151,6 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
         ),
       ),
     );
-  }
-
-  // ফিল্ড অনুযায়ী আলাদা আইকন
-  IconData _getIconForSpec(String title) {
-    final t = title.toLowerCase();
-    if (t.contains('chipset')) return Icons.memory;
-    if (t.contains('ram')) return Icons.sd_storage;
-    if (t.contains('display') || t.contains('screen')) return Icons.smartphone;
-    if (t.contains('camera')) return Icons.camera_alt;
-    if (t.contains('battery')) return Icons.battery_full;
-    if (t.contains('update')) return Icons.system_update_alt;
-    if (t.contains('fingerprint')) return Icons.fingerprint;
-    if (t.contains('os') && !t.contains('update')) return Icons.android;
-    if (t.contains('charger') || t.contains('charging')) return Icons.bolt;
-    if (t.contains('speaker')) return Icons.volume_up;
-    if (t.contains('sim')) return Icons.sim_card;
-    if (t.contains('memory slot')) return Icons.sd_card;
-    if (t.contains('ufs') || t.contains('storage')) return Icons.storage;
-    if (t.contains('5g') || t.contains('network')) return Icons.signal_cellular_alt;
-    if (t.contains('weight')) return Icons.scale;
-    if (t.contains('protection')) return Icons.shield;
-    if (t.contains('refresh')) return Icons.refresh;
-    if (t.contains('resolution')) return Icons.high_quality;
-    return Icons.info_outline;
   }
 
   Widget _quickInfoChip(IconData icon, String label, Color color) {
