@@ -288,7 +288,6 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = Theme.of(context).cardColor;
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFFAF6F2),
@@ -335,7 +334,6 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // সার্চ বার
             TextField(
               style: TextStyle(color: isDark ? Colors.white : Colors.black87),
               decoration: InputDecoration(
@@ -351,7 +349,6 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 16),
 
-            // বাজেট সেগমেন্ট
             SizedBox(
               height: 44,
               child: ListView.builder(
@@ -418,7 +415,6 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 12),
 
-            // ব্র্যান্ড চিপ
             SizedBox(
               height: 40,
               child: ListView(
@@ -456,7 +452,6 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 20),
 
-            // Popular phones header
             Row(
               children: [
                 Container(
@@ -480,7 +475,6 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 12),
 
-            // Grid List
             StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance.collection('mobiles').snapshots(),
               builder: (context, snapshot) {
@@ -908,7 +902,7 @@ class _ComparePageState extends State<ComparePage> {
       final title = keyDisplayMap[lowerKey]!;
       final v1 = lowerToKey1[lowerKey] ?? '-';
       final v2 = lowerToKey2[lowerKey] ?? '-';
-      return _buildSpecRow(Icons.info_outline, title, v1, v2, cardColor, isDark);
+      return _buildSpecRow(_getIconForSpec(title), title, v1, v2, cardColor, isDark);
     }).toList();
   }
 
@@ -1127,12 +1121,36 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
               const Text('কোনো স্পেসিফিকেশন নেই।', style: TextStyle(color: Colors.grey))
             else
               ...allSpecs.entries.map((entry) {
-                return _specItem(Icons.info_outline, entry.key, entry.value, cardColor, isDark);
+                return _specItem(_getIconForSpec(entry.key), entry.key, entry.value, cardColor, isDark);
               }).toList(),
           ],
         ),
       ),
     );
+  }
+
+  // ফিল্ড অনুযায়ী আলাদা আইকন
+  IconData _getIconForSpec(String title) {
+    final t = title.toLowerCase();
+    if (t.contains('chipset')) return Icons.memory;
+    if (t.contains('ram')) return Icons.sd_storage;
+    if (t.contains('display') || t.contains('screen')) return Icons.smartphone;
+    if (t.contains('camera')) return Icons.camera_alt;
+    if (t.contains('battery')) return Icons.battery_full;
+    if (t.contains('update')) return Icons.system_update_alt;
+    if (t.contains('fingerprint')) return Icons.fingerprint;
+    if (t.contains('os') && !t.contains('update')) return Icons.android;
+    if (t.contains('charger') || t.contains('charging')) return Icons.bolt;
+    if (t.contains('speaker')) return Icons.volume_up;
+    if (t.contains('sim')) return Icons.sim_card;
+    if (t.contains('memory slot')) return Icons.sd_card;
+    if (t.contains('ufs') || t.contains('storage')) return Icons.storage;
+    if (t.contains('5g') || t.contains('network')) return Icons.signal_cellular_alt;
+    if (t.contains('weight')) return Icons.scale;
+    if (t.contains('protection')) return Icons.shield;
+    if (t.contains('refresh')) return Icons.refresh;
+    if (t.contains('resolution')) return Icons.high_quality;
+    return Icons.info_outline;
   }
 
   Widget _quickInfoChip(IconData icon, String label, Color color) {
