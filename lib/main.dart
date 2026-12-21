@@ -71,13 +71,105 @@ class PhoneDekboApp extends StatelessWidget {
               brightness: Brightness.dark,
             ),
           ),
-          home: const AuthWrapper(),
+          home: const SplashScreen(),
         );
       },
     );
   }
 }
 
+// ---------------- Splash Screen ----------------
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scale;
+  late Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+    _scale = Tween<double>(begin: 0.6, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
+    );
+    _opacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeIn),
+    );
+    _controller.forward();
+    Future.delayed(const Duration(milliseconds: 1200), () {
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const AuthWrapper()),
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFFF6B00),
+      body: Center(
+        child: ScaleTransition(
+          scale: _scale,
+          child: FadeTransition(
+            opacity: _opacity,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 100,
+                  height: 100,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.2),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(Icons.phone_android, size: 60, color: Color(0xFFFF6B00)),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Phone Dekbo',
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Find your next phone',
+                  style: TextStyle(fontSize: 14, color: Colors.white.withOpacity(0.8)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------- Auth Wrapper ----------------
 class AuthWrapper extends StatelessWidget {
   const AuthWrapper({super.key});
 
@@ -95,6 +187,7 @@ class AuthWrapper extends StatelessWidget {
   }
 }
 
+// ---------------- Main Screen ----------------
 class MainScreen extends StatefulWidget {
   final bool isAdmin;
   const MainScreen({super.key, required this.isAdmin});
@@ -135,7 +228,25 @@ class _MainScreenState extends State<MainScreen> {
           ];
 
     return Scaffold(
-      body: pages[_currentIndex],
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        transitionBuilder: (child, animation) {
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.05, 0),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          );
+        },
+        child: KeyedSubtree(
+          key: ValueKey(_currentIndex),
+          child: pages[_currentIndex],
+        ),
+      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         type: BottomNavigationBarType.fixed,
@@ -148,7 +259,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 }
 
-// ---------------- হোম পেজ ----------------
+// ---------------- Home Page ----------------
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -188,12 +299,16 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
-          IconButton(
-            icon: Icon(
-              isDark ? Icons.light_mode : Icons.dark_mode,
-              color: isDark ? Colors.amber : Colors.black87,
+          AnimatedRotation(
+            turns: isDark ? 1 : 0,
+            duration: const Duration(milliseconds: 400),
+            child: IconButton(
+              icon: Icon(
+                isDark ? Icons.light_mode : Icons.dark_mode,
+                color: isDark ? Colors.amber : Colors.black87,
+              ),
+              onPressed: () => toggleTheme(!isDark),
             ),
-            onPressed: () => toggleTheme(!isDark),
           ),
           StreamBuilder<User?>(
             stream: FirebaseAuth.instance.authStateChanges(),
@@ -279,9 +394,11 @@ class _HomePageState extends State<HomePage> {
                                 _selectedBudget = isSelected ? 'All' : label;
                               });
                             },
-                            child: Container(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeInOut,
                               height: 66,
-                              width: 95,
+                              width: isSelected ? 100 : 95,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color: isSelected
@@ -292,6 +409,15 @@ class _HomePageState extends State<HomePage> {
                                   color: isSelected ? const Color(0xFFFF6B00) : (isDark ? Colors.grey.shade800 : Colors.grey.shade300),
                                   width: 1.2,
                                 ),
+                                boxShadow: isSelected
+                                    ? [
+                                        BoxShadow(
+                                          color: const Color(0xFFFF6B00).withOpacity(0.4),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 4),
+                                        )
+                                      ]
+                                    : [],
                               ),
                               child: Text(
                                 label,
@@ -383,14 +509,27 @@ class _HomePageState extends State<HomePage> {
                   return matchesSearch && matchesBrand && matchesBudget;
                 }).toList();
 
-                return ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: mobiles.length,
-                  itemBuilder: (context, index) {
-                    final data = mobiles[index].data() as Map<String, dynamic>;
-                    return _buildPhoneCard(context, data, isDark);
-                  },
+                return AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  child: ListView.builder(
+                    key: ValueKey('$_selectedBrand-$_selectedBudget-$_searchQuery'),
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: mobiles.length,
+                    itemBuilder: (context, index) {
+                      final data = mobiles[index].data() as Map<String, dynamic>;
+                      return _AnimatedPhoneCard(
+                        key: ValueKey('card_${data['name']}_$index'),
+                        data: data,
+                        isDark: isDark,
+                        index: index,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (context) => PhoneDetailPage(data: data)),
+                        ),
+                      );
+                    },
+                  ),
                 );
               },
             ),
@@ -404,21 +543,89 @@ class _HomePageState extends State<HomePage> {
     bool isSelected = _selectedBrand == brand;
     return Padding(
       padding: const EdgeInsets.only(right: 8.0),
-      child: ChoiceChip(
-        label: Text(brand),
-        selected: isSelected,
-        onSelected: (selected) => setState(() => _selectedBrand = brand),
-        selectedColor: const Color(0xFFFFE0B2),
-        backgroundColor: isDark ? const Color(0xFF2A2A2A) : Colors.white,
-        labelStyle: TextStyle(
-          color: isSelected ? const Color(0xFFFF6B00) : (isDark ? Colors.white : Colors.black87),
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+      child: GestureDetector(
+        onTap: () => setState(() => _selectedBrand = brand),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isSelected
+                ? const Color(0xFFFFE0B2)
+                : (isDark ? const Color(0xFF2A2A2A) : Colors.white),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isSelected ? const Color(0xFFFF6B00) : (isDark ? Colors.grey.shade700 : Colors.grey.shade300),
+            ),
+          ),
+          child: Text(
+            brand,
+            style: TextStyle(
+              color: isSelected ? const Color(0xFFFF6B00) : (isDark ? Colors.white : Colors.black87),
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              fontSize: 13,
+            ),
+          ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildPhoneCard(BuildContext context, Map<String, dynamic> data, bool isDark) {
+// ---------------- Animated Phone Card (Staggered) ----------------
+class _AnimatedPhoneCard extends StatefulWidget {
+  final Map<String, dynamic> data;
+  final bool isDark;
+  final int index;
+  final VoidCallback onTap;
+
+  const _AnimatedPhoneCard({
+    super.key,
+    required this.data,
+    required this.isDark,
+    required this.index,
+    required this.onTap,
+  });
+
+  @override
+  State<_AnimatedPhoneCard> createState() => _AnimatedPhoneCardState();
+}
+
+class _AnimatedPhoneCardState extends State<_AnimatedPhoneCard> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _opacity;
+  late Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+    );
+    _opacity = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+    );
+    _slide = Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+    );
+    Future.delayed(Duration(milliseconds: widget.index * 80), () {
+      if (mounted) _controller.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final isDark = widget.isDark;
+    final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+
     String? firstImage;
     if (data['imageUrls'] != null && (data['imageUrls'] as List).isNotEmpty) {
       firstImage = (data['imageUrls'] as List).first.toString();
@@ -426,57 +633,62 @@ class _HomePageState extends State<HomePage> {
       firstImage = data['imageUrl'].toString();
     }
     final hasImage = firstImage != null && firstImage.isNotEmpty;
-    final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-      color: cardColor,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(15),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => PhoneDetailPage(data: data)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12.0),
-          child: Row(
-            children: [
-              Container(
-                width: 80,
-                height: 100,
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF8F0),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: hasImage
-                      ? Image.network(
-                          firstImage!,
-                          fit: BoxFit.contain,
-                          errorBuilder: (c, e, s) => _placeholderIcon(isDark),
-                        )
-                      : _placeholderIcon(isDark),
-                ),
+    return SlideTransition(
+      position: _slide,
+      child: FadeTransition(
+        opacity: _opacity,
+        child: Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          color: cardColor,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(15),
+            onTap: widget.onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12.0),
+              child: Row(
+                children: [
+                  Hero(
+                    tag: 'phone_image_${data['name']}',
+                    child: Container(
+                      width: 80,
+                      height: 100,
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF8F0),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: hasImage
+                            ? Image.network(
+                                firstImage!,
+                                fit: BoxFit.contain,
+                                errorBuilder: (c, e, s) => _placeholderIcon(isDark),
+                              )
+                            : _placeholderIcon(isDark),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(data['name'] ?? 'Unknown Phone', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
+                        const SizedBox(height: 4),
+                        Text(data['brand'] ?? 'Unknown Brand', style: const TextStyle(color: Colors.grey)),
+                        const SizedBox(height: 8),
+                        Text('${data['chipset'] ?? ''} • ${data['ram'] ?? ''} GB RAM', style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.black54)),
+                        const SizedBox(height: 8),
+                        Text('৳ ${formatPrice(data['price'])}', style: const TextStyle(color: Color(0xFFFF6B00), fontWeight: FontWeight.bold, fontSize: 16)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.compare_arrows, color: Color(0xFFFF6B00)),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(data['name'] ?? 'Unknown Phone', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
-                    const SizedBox(height: 4),
-                    Text(data['brand'] ?? 'Unknown Brand', style: const TextStyle(color: Colors.grey)),
-                    const SizedBox(height: 8),
-                    Text('${data['chipset'] ?? ''} • ${data['ram'] ?? ''} GB RAM', style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.black54)),
-                    const SizedBox(height: 8),
-                    Text('৳ ${formatPrice(data['price'])}', style: const TextStyle(color: Color(0xFFFF6B00), fontWeight: FontWeight.bold, fontSize: 16)),
-                  ],
-                ),
-              ),
-              const Icon(Icons.compare_arrows, color: Color(0xFFFF6B00)),
-            ],
+            ),
           ),
         ),
       ),
@@ -496,7 +708,7 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-// ---------------- কম্পেয়ার পেজ ----------------
+// ---------------- Compare Page ----------------
 class ComparePage extends StatefulWidget {
   const ComparePage({super.key});
 
@@ -724,7 +936,7 @@ class _ComparePageState extends State<ComparePage> {
   }
 }
 
-// ---------------- ফুল স্পেসিফিকেশন পেজ ----------------
+// ---------------- Detail Page (Hero সহ) ----------------
 class PhoneDetailPage extends StatefulWidget {
   final Map<String, dynamic> data;
   const PhoneDetailPage({super.key, required this.data});
@@ -798,7 +1010,7 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
                           itemCount: images.length,
                           onPageChanged: (index) => setState(() => _currentImageIndex = index),
                           itemBuilder: (context, index) {
-                            return Container(
+                            final imageWidget = Container(
                               decoration: BoxDecoration(
                                 color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF8F0),
                                 borderRadius: BorderRadius.circular(20),
@@ -813,6 +1025,13 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
                                 ),
                               ),
                             );
+                            if (index == 0) {
+                              return Hero(
+                                tag: 'phone_image_${data['name']}',
+                                child: imageWidget,
+                              );
+                            }
+                            return imageWidget;
                           },
                         ),
                       ),
@@ -822,7 +1041,8 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: List.generate(images.length, (index) {
-                              return Container(
+                              return AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
                                 margin: const EdgeInsets.symmetric(horizontal: 4),
                                 width: _currentImageIndex == index ? 20 : 8,
                                 height: 8,
@@ -926,7 +1146,7 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
   }
 }
 
-// ---------------- অ্যাডমিন লগইন ----------------
+// ---------------- Admin Login ----------------
 class AdminLoginPage extends StatefulWidget {
   const AdminLoginPage({super.key});
 
@@ -975,7 +1195,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- মোবাইল অ্যাডমিন প্যানেল ----------------
+// ---------------- Mobile Admin Page ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
@@ -1231,7 +1451,7 @@ class MobileAdminPage extends StatelessWidget {
   }
 }
 
-// ---------------- দোকান পেজ (সাধারণ ইউজার) ----------------
+// ---------------- Shops Page (User) ----------------
 class ShopsPage extends StatelessWidget {
   const ShopsPage({super.key});
 
@@ -1275,7 +1495,7 @@ class ShopsPage extends StatelessWidget {
   }
 }
 
-// ---------------- দোকান অ্যাডমিন প্যানেল ----------------
+// ---------------- Shop Admin Page ----------------
 class ShopAdminPage extends StatelessWidget {
   const ShopAdminPage({super.key});
 
