@@ -499,7 +499,7 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-// ---------------- কম্পেয়ার পেজ ----------------
+// ---------------- কম্পেয়ার পেজ (ছবির স্লাইডারসহ, Score বাদ) ----------------
 class ComparePage extends StatefulWidget {
   const ComparePage({super.key});
 
@@ -510,6 +510,23 @@ class ComparePage extends StatefulWidget {
 class _ComparePageState extends State<ComparePage> {
   String? _selectedPhone1;
   String? _selectedPhone2;
+  int _imgIndex1 = 0;
+  int _imgIndex2 = 0;
+
+  List<String> _getImages(Map<String, dynamic> data) {
+    List<String> images = [];
+    if (data['imageUrls'] != null) {
+      for (var url in (data['imageUrls'] as List)) {
+        if (url != null && url.toString().isNotEmpty) {
+          images.add(url.toString());
+        }
+      }
+    }
+    if (images.isEmpty && data['imageUrl'] != null && data['imageUrl'].toString().isNotEmpty) {
+      images.add(data['imageUrl'].toString());
+    }
+    return images;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -540,10 +557,8 @@ class _ComparePageState extends State<ComparePage> {
           final phone1 = phones.firstWhere((p) => p['name'] == _selectedPhone1, orElse: () => phones[0]);
           final phone2 = phones.firstWhere((p) => p['name'] == _selectedPhone2, orElse: () => phones[0]);
 
-          final score1 = (phone1['score'] ?? 0) as num;
-          final score2 = (phone2['score'] ?? 0) as num;
-          final winner = score1 >= score2 ? phone1 : phone2;
-          final winnerScore = score1 >= score2 ? score1 : score2;
+          final images1 = _getImages(phone1);
+          final images2 = _getImages(phone2);
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16.0),
@@ -551,30 +566,33 @@ class _ComparePageState extends State<ComparePage> {
               children: [
                 Row(
                   children: [
-                    Expanded(child: _buildPhoneSelector('Phone 1', phones, _selectedPhone1!, (value) => setState(() => _selectedPhone1 = value), isDark)),
+                    Expanded(child: _buildPhoneSelector('Phone 1', phones, _selectedPhone1!, (value) {
+                      setState(() {
+                        _selectedPhone1 = value;
+                        _imgIndex1 = 0;
+                      });
+                    }, isDark)),
                     const SizedBox(width: 10),
-                    Expanded(child: _buildPhoneSelector('Phone 2', phones, _selectedPhone2!, (value) => setState(() => _selectedPhone2 = value), isDark)),
+                    Expanded(child: _buildPhoneSelector('Phone 2', phones, _selectedPhone2!, (value) {
+                      setState(() {
+                        _selectedPhone2 = value;
+                        _imgIndex2 = 0;
+                      });
+                    }, isDark)),
                   ],
                 ),
                 const SizedBox(height: 20),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF3A2A1A) : const Color(0xFFFFF3E0),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.emoji_events, size: 40, color: Color(0xFFFF6B00)),
-                      const SizedBox(height: 10),
-                      Text('Higher overall score', style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
-                      Text(winner['name'] ?? '', style: const TextStyle(color: Color(0xFFFF6B00), fontSize: 18, fontWeight: FontWeight.bold)),
-                      Text('Score: $winnerScore/100', style: const TextStyle(color: Colors.grey)),
-                    ],
-                  ),
+
+                // ছবির স্লাইডার
+                Row(
+                  children: [
+                    Expanded(child: _buildImageSlider(images1, _imgIndex1, (index) => setState(() => _imgIndex1 = index), isDark)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _buildImageSlider(images2, _imgIndex2, (index) => setState(() => _imgIndex2 = index), isDark)),
+                  ],
                 ),
                 const SizedBox(height: 20),
+
                 _buildSpecRow(Icons.business, 'Brand', phone1['brand'] ?? '-', phone2['brand'] ?? '-', cardColor, isDark),
                 _buildSpecRow(Icons.attach_money, 'Price', '৳ ${formatPrice(phone1['price'])}', '৳ ${formatPrice(phone2['price'])}', cardColor, isDark),
                 _buildSpecRow(Icons.memory, 'Chipset', phone1['chipset'] ?? '-', phone2['chipset'] ?? '-', cardColor, isDark),
@@ -588,6 +606,67 @@ class _ComparePageState extends State<ComparePage> {
           );
         },
       ),
+    );
+  }
+
+  Widget _buildImageSlider(List<String> images, int currentIndex, Function(int) onChanged, bool isDark) {
+    if (images.isEmpty) {
+      return Container(
+        height: 160,
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF3E0),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Icon(Icons.phone_android, size: 60, color: Color(0xFFFF6B00)),
+      );
+    }
+
+    return Column(
+      children: [
+        SizedBox(
+          height: 160,
+          child: PageView.builder(
+            itemCount: images.length,
+            onPageChanged: onChanged,
+            itemBuilder: (context, index) {
+              return Container(
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFFFFF8F0),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                padding: const EdgeInsets.all(6),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    images[index],
+                    fit: BoxFit.contain,
+                    errorBuilder: (c, e, s) => const Icon(Icons.phone_android, size: 60, color: Color(0xFFFF6B00)),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (images.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(images.length, (i) {
+                return Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: currentIndex == i ? 14 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: currentIndex == i ? const Color(0xFFFF6B00) : Colors.grey.shade400,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                );
+              }),
+            ),
+          ),
+      ],
     );
   }
 
@@ -671,7 +750,7 @@ class _ComparePageState extends State<ComparePage> {
   }
 }
 
-// ---------------- ফুল স্পেসিফিকেশন পেজ ----------------
+// ---------------- ফুল স্পেসিফিকেশন পেজ (Score বাদ) ----------------
 class PhoneDetailPage extends StatefulWidget {
   final Map<String, dynamic> data;
   const PhoneDetailPage({super.key, required this.data});
@@ -718,7 +797,6 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
     addIfValid('Display', data['display']);
     addIfValid('Camera', data['camera']);
     addIfValid('Battery', data['battery']);
-    addIfValid('Score', data['score'] != null ? '${data['score']}/100' : null);
 
     if (data['specs'] != null && data['specs'] is Map) {
       (data['specs'] as Map).forEach((key, value) {
@@ -923,7 +1001,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- মোবাইল অ্যাডমিন প্যানেল ----------------
+// ---------------- মোবাইল অ্যাডমিন প্যানেল (Score বাদ) ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
@@ -978,7 +1056,6 @@ class MobileAdminPage extends StatelessWidget {
     final displayController = TextEditingController(text: data['display']);
     final cameraController = TextEditingController(text: data['camera']);
     final batteryController = TextEditingController(text: data['battery']);
-    final scoreController = TextEditingController(text: data['score']?.toString());
     final statusController = TextEditingController(text: data['status'] ?? '');
     final storageController = TextEditingController(text: data['storage'] ?? '');
     final releaseController = TextEditingController(text: data['release'] ?? '');
@@ -1053,7 +1130,6 @@ class MobileAdminPage extends StatelessWidget {
                   TextField(controller: displayController, decoration: const InputDecoration(labelText: 'Display')),
                   TextField(controller: cameraController, decoration: const InputDecoration(labelText: 'Camera')),
                   TextField(controller: batteryController, decoration: const InputDecoration(labelText: 'Battery')),
-                  TextField(controller: scoreController, decoration: const InputDecoration(labelText: 'Score (0-100)'), keyboardType: TextInputType.number),
                   TextField(controller: statusController, decoration: const InputDecoration(labelText: 'Status (Official/Unofficial)')),
                   TextField(controller: storageController, decoration: const InputDecoration(labelText: 'Storage / ROM (e.g. 256GB / 512GB)')),
                   TextField(controller: releaseController, decoration: const InputDecoration(labelText: 'Release Date (e.g. Dec 2026)')),
@@ -1156,7 +1232,6 @@ class MobileAdminPage extends StatelessWidget {
                     'display': displayController.text,
                     'camera': cameraController.text,
                     'battery': batteryController.text,
-                    'score': int.tryParse(scoreController.text.replaceAll(',', '')) ?? 0,
                     'status': statusController.text,
                     'storage': storageController.text,
                     'release': releaseController.text,
