@@ -81,6 +81,22 @@ String formatPrice(dynamic price) {
   return s;
 }
 
+// ---- Region Helper ----
+String regionEmoji(String? region) {
+  final r = (region ?? '').toLowerCase().trim();
+  if (r == 'global') return '🌍';
+  if (r == 'cn' || r == 'china') return '🇨🇳';
+  if (r == 'ind' || r == 'india') return '🇮🇳';
+  if (r == 'eu' || r == 'europe') return '🇪🇺';
+  if (r == 'us' || r == 'usa') return '🇺🇸';
+  if (r == 'uk') return '🇬🇧';
+  if (r == 'jp' || r == 'japan') return '🇯🇵';
+  if (r == 'kr' || r == 'korea') return '🇰🇷';
+  return '🌐';
+}
+
+const List<String> availableRegions = ['Global', 'CN', 'IND', 'EU', 'US', 'UK', 'JP', 'KR', 'Other'];
+
 // ---- Variants Helper ----
 List<Map<String, dynamic>> getVariants(Map<String, dynamic> data) {
   if (data['variants'] != null && data['variants'] is List && (data['variants'] as List).isNotEmpty) {
@@ -1039,7 +1055,7 @@ class _ComparePageState extends State<ComparePage> {
   }
 }
 
-// ---------------- Detail Page (Variants সহ) ----------------
+// ---------------- Detail Page (Region Variants সহ) ----------------
 class PhoneDetailPage extends StatefulWidget {
   final Map<String, dynamic> data;
   const PhoneDetailPage({super.key, required this.data});
@@ -1190,7 +1206,7 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
               ],
             ),
 
-            // ---- Variants Section ----
+            // ---- Variants Section (Region সহ) ----
             if (variants.isNotEmpty) ...[
               const SizedBox(height: 20),
               Text('Available Variants', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
@@ -1198,6 +1214,8 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
               ...List.generate(variants.length, (index) {
                 final v = variants[index];
                 final isSelected = _selectedVariantIndex == index;
+                final region = (v['region'] ?? '').toString();
+                final emoji = regionEmoji(region);
                 return GestureDetector(
                   onTap: () => setState(() => _selectedVariantIndex = index),
                   child: AnimatedContainer(
@@ -1214,17 +1232,30 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.memory, color: isSelected ? const Color(0xFFFF6B00) : Colors.grey, size: 20),
+                        Text(emoji, style: const TextStyle(fontSize: 20)),
                         const SizedBox(width: 10),
-                        Text(
-                          '${v['ram']} GB RAM • ${v['storage']} GB',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                            color: isDark ? Colors.white : Colors.black,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                region.isNotEmpty ? region : 'Standard',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: isDark ? Colors.white : Colors.black,
+                                ),
+                              ),
+                              Text(
+                                '${v['ram']} GB RAM • ${v['storage']} GB',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark ? Colors.grey.shade400 : Colors.black54,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const Spacer(),
                         Text(
                           '৳ ${formatPrice(v['price'])}',
                           style: TextStyle(
@@ -1368,7 +1399,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- Mobile Admin Page (Variants সহ) ----------------
+// ---------------- Mobile Admin Page (Region Variants সহ) ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
@@ -1523,39 +1554,61 @@ class MobileAdminPage extends StatelessWidget {
           }
 
           void addVariant() {
+            String selectedRegion = availableRegions[0];
             final ramCtrl = TextEditingController();
             final storageCtrl = TextEditingController();
             final priceCtrl = TextEditingController();
             showDialog(
               context: context,
-              builder: (c) => AlertDialog(
-                title: const Text('Add Variant'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(controller: ramCtrl, decoration: const InputDecoration(labelText: 'RAM (e.g. 8)'), keyboardType: TextInputType.number),
-                    TextField(controller: storageCtrl, decoration: const InputDecoration(labelText: 'Storage (e.g. 256)')),
-                    TextField(controller: priceCtrl, decoration: const InputDecoration(labelText: 'Price'), keyboardType: TextInputType.number),
-                  ],
-                ),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-                  ElevatedButton(
-                    onPressed: () {
-                      if (ramCtrl.text.trim().isNotEmpty && storageCtrl.text.trim().isNotEmpty && priceCtrl.text.trim().isNotEmpty) {
-                        setState(() {
-                          variantsList.add({
-                            'ram': ramCtrl.text.trim(),
-                            'storage': storageCtrl.text.trim(),
-                            'price': double.tryParse(priceCtrl.text.replaceAll(',', '')) ?? 0,
-                          });
-                        });
-                      }
-                      Navigator.pop(c);
-                    },
-                    child: const Text('Add'),
-                  ),
-                ],
+              builder: (c) => StatefulBuilder(
+                builder: (c, setS) {
+                  return AlertDialog(
+                    title: const Text('Add Variant'),
+                    content: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          DropdownButtonFormField<String>(
+                            value: selectedRegion,
+                            decoration: const InputDecoration(labelText: 'Region'),
+                            isExpanded: true,
+                            items: availableRegions.map((r) {
+                              return DropdownMenuItem<String>(
+                                value: r,
+                                child: Text('${regionEmoji(r)} $r'),
+                              );
+                            }).toList(),
+                            onChanged: (v) {
+                              if (v != null) setS(() => selectedRegion = v);
+                            },
+                          ),
+                          TextField(controller: ramCtrl, decoration: const InputDecoration(labelText: 'RAM (e.g. 8)'), keyboardType: TextInputType.number),
+                          TextField(controller: storageCtrl, decoration: const InputDecoration(labelText: 'Storage (e.g. 256)')),
+                          TextField(controller: priceCtrl, decoration: const InputDecoration(labelText: 'Price'), keyboardType: TextInputType.number),
+                        ],
+                      ),
+                    ),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+                      ElevatedButton(
+                        onPressed: () {
+                          if (ramCtrl.text.trim().isNotEmpty && storageCtrl.text.trim().isNotEmpty && priceCtrl.text.trim().isNotEmpty) {
+                            setState(() {
+                              variantsList.add({
+                                'region': selectedRegion,
+                                'ram': ramCtrl.text.trim(),
+                                'storage': storageCtrl.text.trim(),
+                                'price': double.tryParse(priceCtrl.text.replaceAll(',', '')) ?? 0,
+                              });
+                            });
+                          }
+                          Navigator.pop(c);
+                        },
+                        child: const Text('Add'),
+                      ),
+                    ],
+                  );
+                },
               ),
             );
           }
@@ -1593,7 +1646,7 @@ class MobileAdminPage extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Variants (RAM/Storage/Price):', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const Text('Variants (Region/RAM/Storage/Price):', style: TextStyle(fontWeight: FontWeight.bold)),
                       TextButton.icon(
                         onPressed: addVariant,
                         icon: const Icon(Icons.add, size: 18, color: Color(0xFFFF6B00)),
@@ -1603,10 +1656,12 @@ class MobileAdminPage extends StatelessWidget {
                   ),
                   ...List.generate(variantsList.length, (i) {
                     final v = variantsList[i];
+                    final reg = (v['region'] ?? '').toString();
                     return ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      title: Text('${v['ram']} GB RAM • ${v['storage']} GB'),
+                      leading: Text(regionEmoji(reg), style: const TextStyle(fontSize: 20)),
+                      title: Text('${reg.isNotEmpty ? reg : 'Standard'} • ${v['ram']} GB • ${v['storage']} GB'),
                       subtitle: Text('৳ ${formatPrice(v['price'])}'),
                       trailing: IconButton(
                         icon: const Icon(Icons.delete, size: 20, color: Colors.red),
