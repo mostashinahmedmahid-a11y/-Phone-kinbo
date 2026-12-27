@@ -20,7 +20,7 @@ Future<void> toggleTheme(bool isDark) async {
   await prefs.setBool('isDark', isDark);
 }
 
-// ---- ডিভাইস আইডি (ম্যাক্স ২ ডিভাইস অ্যাডমিন) ----
+// ---- ডিভাইস আইডি (Max 2 Admin Devices) ----
 Future<String> getDeviceId() async {
   final prefs = await SharedPreferences.getInstance();
   String? id = prefs.getString('device_id');
@@ -41,20 +41,12 @@ Future<bool> canLoginOnThisDevice() async {
     if (snap.exists && snap.data() != null && snap.data()!['devices'] != null) {
       devices = List<String>.from((snap.data()!['devices'] as List).map((e) => e.toString()));
     }
-    // এই ডিভাইস আগে থেকেই আছে → অনুমতি
-    if (devices.contains(deviceId)) {
-      return true;
-    }
-    // ২টি ডিভাইস ইতিমধ্যে আছে → ব্লক
-    if (devices.length >= 2) {
-      return false;
-    }
-    // যোগ করা যায়
+    if (devices.contains(deviceId)) return true;
+    if (devices.length >= 2) return false;
     devices.add(deviceId);
     await docRef.set({'devices': devices}, SetOptions(merge: true));
     return true;
   } catch (e) {
-    // নেটওয়ার্ক সমস্যা হলে অনুমতি দিন (অ্যাপ ব্লক না করতে)
     return true;
   }
 }
@@ -79,7 +71,6 @@ void main() async {
   runApp(const PhoneDekboApp());
 }
 
-// দাম ফরম্যাট: 126000 -> 126,000
 String formatPrice(dynamic price) {
   if (price == null) return '0';
   final num value = (price as num).toInt();
@@ -289,7 +280,6 @@ class AuthWrapper extends StatefulWidget {
 
 class _AuthWrapperState extends State<AuthWrapper> {
   bool _loading = true;
-  bool _allowed = false;
 
   @override
   void initState() {
@@ -303,18 +293,10 @@ class _AuthWrapperState extends State<AuthWrapper> {
       final ok = await canLoginOnThisDevice();
       if (!ok) {
         await FirebaseAuth.instance.signOut();
-        if (mounted) {
-          setState(() {
-            _allowed = false;
-            _loading = false;
-          });
-        }
-        return;
       }
     }
     if (mounted) {
       setState(() {
-        _allowed = true;
         _loading = false;
       });
     }
@@ -602,10 +584,10 @@ class _HomePageState extends State<HomePage> {
                 var mobiles = snapshot.data!.docs;
                 mobiles = mobiles.where((doc) {
                   final data = doc.data() as Map<String, dynamic>;
-                  final name = (data['name'] ?? '').toString().toLowerCase();
-                  final brand = (data['brand'] ?? '').toString().toLowerCase();
+                  final name = (data['name'] ?? '').toString().toLowerCase().trim();
+                  final brand = (data['brand'] ?? '').toString().toLowerCase().trim();
                   bool matchesSearch = name.contains(_searchQuery) || brand.contains(_searchQuery);
-                  bool matchesBrand = _selectedBrand == 'All' || brand == _selectedBrand.toLowerCase();
+                  bool matchesBrand = _selectedBrand == 'All' || brand == _selectedBrand.toLowerCase().trim();
 
                   bool matchesBudget = true;
                   if (_selectedBudget != 'All') {
@@ -1214,7 +1196,7 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
   }
 }
 
-// ---------------- Admin Login (ডিভাইস চেকসহ) ----------------
+// ---------------- Admin Login ----------------
 class AdminLoginPage extends StatefulWidget {
   const AdminLoginPage({super.key});
 
@@ -1287,7 +1269,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- Mobile Admin Page (আইকন ড্রপডাউনসহ) ----------------
+// ---------------- Mobile Admin Page ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
