@@ -81,6 +81,32 @@ String formatPrice(dynamic price) {
   return s;
 }
 
+// ---- Variants Helper ----
+List<Map<String, dynamic>> getVariants(Map<String, dynamic> data) {
+  if (data['variants'] != null && data['variants'] is List && (data['variants'] as List).isNotEmpty) {
+    return (data['variants'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+  return [];
+}
+
+double getMinPrice(Map<String, dynamic> data) {
+  final variants = getVariants(data);
+  if (variants.isNotEmpty) {
+    final prices = variants.map((v) => (v['price'] ?? 0) as num).toList();
+    return prices.reduce((a, b) => a < b ? a : b).toDouble();
+  }
+  return (data['price'] ?? 0) as double;
+}
+
+double getMaxPrice(Map<String, dynamic> data) {
+  final variants = getVariants(data);
+  if (variants.isNotEmpty) {
+    final prices = variants.map((v) => (v['price'] ?? 0) as num).toList();
+    return prices.reduce((a, b) => a > b ? a : b).toDouble();
+  }
+  return (data['price'] ?? 0) as double;
+}
+
 // ---- আইকন ম্যাপ ----
 final Map<String, IconData> availableIcons = {
   'info_outline': Icons.info_outline,
@@ -270,7 +296,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   }
 }
 
-// ---------------- Auth Wrapper (ডিভাইস চেকসহ) ----------------
+// ---------------- Auth Wrapper ----------------
 class AuthWrapper extends StatefulWidget {
   const AuthWrapper({super.key});
 
@@ -593,8 +619,9 @@ class _HomePageState extends State<HomePage> {
                   if (_selectedBudget != 'All') {
                     final budget = _budgets.firstWhere((b) => b['label'] == _selectedBudget, orElse: () => {});
                     if (budget.isNotEmpty) {
-                      final price = (data['price'] ?? 0) as num;
-                      matchesBudget = price >= budget['min'] && price <= budget['max'];
+                      final minP = getMinPrice(data);
+                      final maxP = getMaxPrice(data);
+                      matchesBudget = (minP >= budget['min'] && minP <= budget['max']) || (maxP >= budget['min'] && maxP <= budget['max']);
                     }
                   }
 
@@ -716,6 +743,10 @@ class _AnimatedPhoneGridCardState extends State<_AnimatedPhoneGridCard> with Sin
     }
     final hasImage = firstImage != null && firstImage.isNotEmpty;
 
+    final variants = getVariants(data);
+    final minPrice = getMinPrice(data);
+    final maxPrice = getMaxPrice(data);
+
     return SlideTransition(
       position: _slide,
       child: FadeTransition(
@@ -758,14 +789,25 @@ class _AnimatedPhoneGridCardState extends State<_AnimatedPhoneGridCard> with Sin
                   Text(data['brand'] ?? 'Unknown Brand', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.grey)),
                   const SizedBox(height: 2),
                   Text('${data['chipset'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: isDark ? Colors.grey.shade400 : Colors.black54)),
-                  Text('${data['ram'] ?? ''} GB RAM', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: isDark ? Colors.grey.shade400 : Colors.black54)),
+                  const SizedBox(height: 2),
+                  Text(
+                    variants.isNotEmpty ? '${variants.length} variants' : '${data['ram'] ?? ''} GB RAM',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: isDark ? Colors.grey.shade400 : Colors.black54),
+                  ),
                   const SizedBox(height: 8),
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(color: const Color(0xFFFF6B00), borderRadius: BorderRadius.circular(10)),
-                    child: Text('৳ ${formatPrice(data['price'])}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                    child: Text(
+                      variants.isNotEmpty && minPrice != maxPrice
+                          ? '৳ ${formatPrice(minPrice)} – ${formatPrice(maxPrice)}'
+                          : '৳ ${formatPrice(minPrice)}',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
                   ),
                 ],
               ),
@@ -853,7 +895,7 @@ class _ComparePageState extends State<ComparePage> {
                 ),
                 const SizedBox(height: 20),
                 _buildSpecRow(Icons.business, 'Brand', phone1['brand'] ?? '-', phone2['brand'] ?? '-', cardColor, isDark),
-                _buildSpecRow(Icons.attach_money, 'Price', '৳ ${formatPrice(phone1['price'])}', '৳ ${formatPrice(phone2['price'])}', cardColor, isDark),
+                _buildSpecRow(Icons.attach_money, 'Price', '৳ ${formatPrice(getMinPrice(phone1))}', '৳ ${formatPrice(getMinPrice(phone2))}', cardColor, isDark),
                 _buildSpecRow(Icons.memory, 'Chipset', phone1['chipset'] ?? '-', phone2['chipset'] ?? '-', cardColor, isDark),
                 _buildSpecRow(Icons.smartphone, 'Display', phone1['display'] ?? '-', phone2['display'] ?? '-', cardColor, isDark),
                 _buildSpecRow(Icons.camera_alt, 'Camera', phone1['camera'] ?? '-', phone2['camera'] ?? '-', cardColor, isDark),
@@ -997,7 +1039,7 @@ class _ComparePageState extends State<ComparePage> {
   }
 }
 
-// ---------------- Detail Page ----------------
+// ---------------- Detail Page (Variants সহ) ----------------
 class PhoneDetailPage extends StatefulWidget {
   final Map<String, dynamic> data;
   const PhoneDetailPage({super.key, required this.data});
@@ -1008,6 +1050,7 @@ class PhoneDetailPage extends StatefulWidget {
 
 class _PhoneDetailPageState extends State<PhoneDetailPage> {
   int _currentImageIndex = 0;
+  int _selectedVariantIndex = 0;
 
   List<String> _getImages() {
     List<String> images = [];
@@ -1026,6 +1069,7 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
   Widget build(BuildContext context) {
     final data = widget.data;
     final images = _getImages();
+    final variants = getVariants(data);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
 
@@ -1054,6 +1098,10 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
         }
       });
     }
+
+    final displayPrice = variants.isNotEmpty
+        ? (variants[_selectedVariantIndex]['price'] ?? 0)
+        : data['price'];
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFFAF6F2),
@@ -1123,7 +1171,7 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
             const SizedBox(height: 4),
             Text(data['brand'] ?? '', style: const TextStyle(fontSize: 16, color: Colors.grey)),
             const SizedBox(height: 12),
-            Text('৳ ${formatPrice(data['price'])}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFFF6B00))),
+            Text('৳ ${formatPrice(displayPrice)}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFFF6B00))),
             const SizedBox(height: 16),
             Wrap(
               spacing: 8,
@@ -1141,6 +1189,57 @@ class _PhoneDetailPageState extends State<PhoneDetailPage> {
                   _quickInfoChip(Icons.signal_cellular_alt, data['network'].toString(), Colors.deepPurple),
               ],
             ),
+
+            // ---- Variants Section ----
+            if (variants.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Text('Available Variants', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
+              const SizedBox(height: 10),
+              ...List.generate(variants.length, (index) {
+                final v = variants[index];
+                final isSelected = _selectedVariantIndex == index;
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedVariantIndex = index),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: isSelected ? const Color(0xFFFF6B00).withOpacity(0.15) : cardColor,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isSelected ? const Color(0xFFFF6B00) : Colors.transparent,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.memory, color: isSelected ? const Color(0xFFFF6B00) : Colors.grey, size: 20),
+                        const SizedBox(width: 10),
+                        Text(
+                          '${v['ram']} GB RAM • ${v['storage']} GB',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: isDark ? Colors.white : Colors.black,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          '৳ ${formatPrice(v['price'])}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: isSelected ? const Color(0xFFFF6B00) : (isDark ? Colors.white70 : Colors.black87),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ],
+
             const SizedBox(height: 20),
             Text('Specifications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black)),
             const SizedBox(height: 10),
@@ -1269,7 +1368,7 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
   }
 }
 
-// ---------------- Mobile Admin Page ----------------
+// ---------------- Mobile Admin Page (Variants সহ) ----------------
 class MobileAdminPage extends StatelessWidget {
   const MobileAdminPage({super.key});
 
@@ -1288,7 +1387,7 @@ class MobileAdminPage extends StatelessWidget {
               final data = mobiles[index].data() as Map<String, dynamic>;
               return ListTile(
                 title: Text(data['name'] ?? 'No Name'),
-                subtitle: Text('৳ ${formatPrice(data['price'])} | ${data['brand']}'),
+                subtitle: Text('৳ ${formatPrice(getMinPrice(data))} | ${data['brand']}'),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1353,6 +1452,8 @@ class MobileAdminPage extends StatelessWidget {
         }
       });
     }
+
+    List<Map<String, dynamic>> variantsList = getVariants(data);
 
     showDialog(
       context: context,
@@ -1421,6 +1522,44 @@ class MobileAdminPage extends StatelessWidget {
             );
           }
 
+          void addVariant() {
+            final ramCtrl = TextEditingController();
+            final storageCtrl = TextEditingController();
+            final priceCtrl = TextEditingController();
+            showDialog(
+              context: context,
+              builder: (c) => AlertDialog(
+                title: const Text('Add Variant'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(controller: ramCtrl, decoration: const InputDecoration(labelText: 'RAM (e.g. 8)'), keyboardType: TextInputType.number),
+                    TextField(controller: storageCtrl, decoration: const InputDecoration(labelText: 'Storage (e.g. 256)')),
+                    TextField(controller: priceCtrl, decoration: const InputDecoration(labelText: 'Price'), keyboardType: TextInputType.number),
+                  ],
+                ),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+                  ElevatedButton(
+                    onPressed: () {
+                      if (ramCtrl.text.trim().isNotEmpty && storageCtrl.text.trim().isNotEmpty && priceCtrl.text.trim().isNotEmpty) {
+                        setState(() {
+                          variantsList.add({
+                            'ram': ramCtrl.text.trim(),
+                            'storage': storageCtrl.text.trim(),
+                            'price': double.tryParse(priceCtrl.text.replaceAll(',', '')) ?? 0,
+                          });
+                        });
+                      }
+                      Navigator.pop(c);
+                    },
+                    child: const Text('Add'),
+                  ),
+                ],
+              ),
+            );
+          }
+
           return AlertDialog(
             title: Text(docId == null ? 'Add Mobile' : 'Edit Mobile'),
             content: SingleChildScrollView(
@@ -1431,7 +1570,7 @@ class MobileAdminPage extends StatelessWidget {
                   TextField(controller: brandController, decoration: const InputDecoration(labelText: 'Brand (e.g. Xiaomi)')),
                   TextField(
                     controller: priceController,
-                    decoration: const InputDecoration(labelText: 'Price'),
+                    decoration: const InputDecoration(labelText: 'Base Price (if no variants)'),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   ),
                   TextField(controller: chipsetController, decoration: const InputDecoration(labelText: 'Chipset')),
@@ -1445,12 +1584,42 @@ class MobileAdminPage extends StatelessWidget {
                   TextField(controller: networkController, decoration: const InputDecoration(labelText: 'Network (e.g. 5G)')),
                   TextField(
                     controller: imageUrlsController,
-                    decoration: const InputDecoration(
-                      labelText: 'Image URLs (comma separated)',
-                      hintText: 'link1, link2, link3',
-                    ),
+                    decoration: const InputDecoration(labelText: 'Image URLs (comma separated)', hintText: 'link1, link2, link3'),
                     maxLines: 3,
                   ),
+
+                  // ---- Variants ----
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Variants (RAM/Storage/Price):', style: TextStyle(fontWeight: FontWeight.bold)),
+                      TextButton.icon(
+                        onPressed: addVariant,
+                        icon: const Icon(Icons.add, size: 18, color: Color(0xFFFF6B00)),
+                        label: const Text('Add', style: TextStyle(color: Color(0xFFFF6B00))),
+                      ),
+                    ],
+                  ),
+                  ...List.generate(variantsList.length, (i) {
+                    final v = variantsList[i];
+                    return ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('${v['ram']} GB RAM • ${v['storage']} GB'),
+                      subtitle: Text('৳ ${formatPrice(v['price'])}'),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete, size: 20, color: Colors.red),
+                        onPressed: () {
+                          setState(() {
+                            variantsList.removeAt(i);
+                          });
+                        },
+                      ),
+                    );
+                  }).toList(),
+
+                  // ---- Extra Specs ----
                   const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1581,6 +1750,7 @@ class MobileAdminPage extends StatelessWidget {
                     'imageUrls': urls,
                     'imageUrl': urls.isNotEmpty ? urls.first : '',
                     'specs': specsMap,
+                    'variants': variantsList,
                   };
                   if (docId == null) {
                     await FirebaseFirestore.instance.collection('mobiles').add(newData);
